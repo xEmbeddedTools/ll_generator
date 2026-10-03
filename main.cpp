@@ -1046,6 +1046,52 @@ int main(int argc, char* argv[])
                                        peripheral.name,
                                        reg.name);
                         std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
+
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
+                                       to_upper(peripheral.name),
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::ROData>(static_cast<std::uint32_t>(left_a) & "
+                                       "static_cast<std::uint32_t>(right_a));\n",
+                                       udd.mcu.vendor,
+                                       udd.cpu.architecture,
+                                       udd.cpu.name,
+                                       udd.mcu.family,
+                                       udd.mcu.rm,
+                                       peripheral.name,
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
+
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right> inline constexpr auto operator^(Left left_a, Right right_a)\n",
+                                       to_upper(peripheral.name),
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::ROData>(static_cast<std::uint32_t>(left_a) ^ "
+                                       "static_cast<std::uint32_t>(right_a));\n",
+                                       udd.mcu.vendor,
+                                       udd.cpu.architecture,
+                                       udd.cpu.name,
+                                       udd.mcu.family,
+                                       udd.mcu.rm,
+                                       peripheral.name,
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
+
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right>\n",
+                                       to_upper(peripheral.name),
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "requires (false == std::is_same_v<Left, Right>)\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "inline constexpr bool operator==(Left left_a, Right right_a)\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "return static_cast<std::uint32_t>(left_a) == "
+                                       "static_cast<std::uint32_t>(right_a);\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
                     }
                     if (false == wo_fields[0].empty() || false == wo_fields[1].empty() || false == wo_fields[2].empty())
                     {
@@ -1065,6 +1111,35 @@ int main(int argc, char* argv[])
                                        peripheral.name,
                                        reg.name);
                         std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
+
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
+                                       to_upper(peripheral.name),
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::WOData>(static_cast<std::uint32_t>(left_a) & "
+                                       "static_cast<std::uint32_t>(right_a));\n",
+                                       udd.mcu.vendor,
+                                       udd.cpu.architecture,
+                                       udd.cpu.name,
+                                       udd.mcu.family,
+                                       udd.mcu.rm,
+                                       peripheral.name,
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
+
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right>\n",
+                                       to_upper(peripheral.name),
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "requires (false == std::is_same_v<Left, Right>)\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "inline constexpr bool operator==(Left left_a, Right right_a)\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "return static_cast<std::uint32_t>(left_a) == "
+                                       "static_cast<std::uint32_t>(right_a);\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
                     }
                     if (false == rw_fields[0].empty() || false == rw_fields[1].empty() || false == rw_fields[2].empty())
                     {
@@ -1083,6 +1158,52 @@ int main(int argc, char* argv[])
                                        udd.mcu.rm,
                                        peripheral.name,
                                        reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
+
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
+                                       to_upper(peripheral.name),
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::RWData>(static_cast<std::uint32_t>(left_a) & "
+                                       "static_cast<std::uint32_t>(right_a));\n",
+                                       udd.mcu.vendor,
+                                       udd.cpu.architecture,
+                                       udd.cpu.name,
+                                       udd.mcu.family,
+                                       udd.mcu.rm,
+                                       peripheral.name,
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
+
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline constexpr auto operator^(Left left_a, Right right_a)\n",
+                                       to_upper(peripheral.name),
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::RWData>(static_cast<std::uint32_t>(left_a) ^ "
+                                       "static_cast<std::uint32_t>(right_a));\n",
+                                       udd.mcu.vendor,
+                                       udd.cpu.architecture,
+                                       udd.cpu.name,
+                                       udd.mcu.family,
+                                       udd.mcu.rm,
+                                       peripheral.name,
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
+
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right>\n",
+                                       to_upper(peripheral.name),
+                                       reg.name);
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "requires (false == std::is_same_v<Left, Right>)\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "inline constexpr bool operator==(Left left_a, Right right_a)\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
+                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
+                                       "return static_cast<std::uint32_t>(left_a) == "
+                                       "static_cast<std::uint32_t>(right_a);\n");
                         std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
                     }
 
@@ -1217,7 +1338,7 @@ int main(int argc, char* argv[])
                             std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
                             for (const auto& en : field.enums)
                             {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {} << {}u", en.name.default_, en.value, field.offset);
+                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {}u << {}u", en.name.default_, en.value, field.offset);
 
                                 if (&en != &(field.enums.back()))
                                 {
@@ -1405,7 +1526,7 @@ int main(int argc, char* argv[])
                             std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
                             for (const auto& en : field.enums)
                             {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {} << {}u", en.name.default_, en.value, field.offset);
+                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {}u << {}u", en.name.default_, en.value, field.offset);
 
                                 if (&en != &(field.enums.back()))
                                 {
@@ -1605,7 +1726,7 @@ int main(int argc, char* argv[])
                             std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
                             for (const auto& en : field.enums)
                             {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {} << {}u", en.name.default_, en.value, field.offset);
+                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {}u << {}u", en.name.default_, en.value, field.offset);
 
                                 if (&en != &(field.enums.back()))
                                 {
@@ -1992,18 +2113,18 @@ int main(int argc, char* argv[])
 
                 if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty())
                 {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "template<typename T> static constexpr bool is_ro_field_v = false;");
+                    std::format_to(std::back_inserter(hpp_peripheral_register), "template<typename T> static constexpr bool is_ro_field_v = false;\n");
                 }
                 if (false == wo_fields[0].empty() || false == wo_fields[1].empty() || false == wo_fields[2].empty())
                 {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "template<typename T> static constexpr bool is_wo_field_v = false;");
+                    std::format_to(std::back_inserter(hpp_peripheral_register), "template<typename T> static constexpr bool is_wo_field_v = false;\n");
                 }
                 if (false == rw_fields[0].empty() || false == rw_fields[1].empty() || false == rw_fields[2].empty())
                 {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "template<typename T> static constexpr bool is_rw_field_v = false;");
+                    std::format_to(std::back_inserter(hpp_peripheral_register), "template<typename T> static constexpr bool is_rw_field_v = false;\n");
                 }
 
-                std::format_to(std::back_inserter(hpp_peripheral_register), "\n\n");
+                std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
 
                 std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::uint32_t read_mask = 0x{:X}u\n;", read_mask);
                 std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::uint32_t write_mask = 0x{:X}u\n;", write_mask);
