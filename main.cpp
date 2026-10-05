@@ -1241,6 +1241,10 @@ int main(int argc, char* argv[])
             }
             else
             {
+                std::print(p_file, "struct\n");
+                std::print(p_file, "{{\n");
+                std::print(p_file, "}}{}; // {}\n", to_lower(hpp_register.name), hpp_register.description);
+                std::print(p_file, "\n");
             }
         }
         std::print(p_file, "}};\n");
@@ -1441,6 +1445,27 @@ int main(int argc, char* argv[])
                                hpp_peripheral.name,
                                hpp_register.name);
                     std::print(p_file, "}}\n");
+
+                    std::print(p_file, "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right>\n", hpp_peripheral.name, hpp_register.name);
+                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
+                    std::print(p_file, "inline constexpr bool operator==(Left left_a, Right right_a)\n");
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<std::uint32_t>(left_a) == static_cast<std::uint32_t>(right_a);",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                    std::print(p_file, "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right>\n", hpp_peripheral.name, hpp_register.name);
+                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
+                    std::print(p_file, "inline constexpr bool operator!=(Left left_a, Right right_a)\n");
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<std::uint32_t>(left_a) != static_cast<std::uint32_t>(right_a);",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
                 }
                 if (false == hpp_register.ro.is_empty())
                 {
@@ -1467,6 +1492,27 @@ int main(int argc, char* argv[])
                                hpp_peripheral.name,
                                hpp_register.name);
                     std::print(p_file, "}}\n");
+
+                    std::print(p_file, "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right>\n", hpp_peripheral.name, hpp_register.name);
+                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
+                    std::print(p_file, "inline constexpr bool operator==(Left left_a, Right right_a)\n");
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<std::uint32_t>(left_a) == static_cast<std::uint32_t>(right_a);",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                    std::print(p_file, "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right>\n", hpp_peripheral.name, hpp_register.name);
+                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
+                    std::print(p_file, "inline constexpr bool operator!=(Left left_a, Right right_a)\n");
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<std::uint32_t>(left_a) != static_cast<std::uint32_t>(right_a);",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
                 }
                 if (false == hpp_register.rw.is_empty())
                 {
@@ -1489,6 +1535,27 @@ int main(int argc, char* argv[])
                     std::print(p_file, "{{\n");
                     std::print(p_file,
                                "return static_cast<{}::{}::{}::RWData>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+
+                    std::print(p_file, "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right>\n", hpp_peripheral.name, hpp_register.name);
+                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
+                    std::print(p_file, "inline constexpr bool operator==(Left left_a, Right right_a)\n");
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<std::uint32_t>(left_a) == static_cast<std::uint32_t>(right_a);",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                    std::print(p_file, "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right>\n", hpp_peripheral.name, hpp_register.name);
+                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
+                    std::print(p_file, "inline constexpr bool operator!=(Left left_a, Right right_a)\n");
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<std::uint32_t>(left_a) != static_cast<std::uint32_t>(right_a);",
                                peripherial_namespace,
                                hpp_peripheral.name,
                                hpp_register.name);
