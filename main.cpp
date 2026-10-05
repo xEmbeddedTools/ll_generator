@@ -720,9 +720,10 @@ int main(int argc, char* argv[])
                 hpp_peripheral.registers.emplace_back(hpp_register);
             }
 
-            HPPPeripheral::Instance hpp_instance;
             for (const auto& instance : peripheral.instances)
             {
+                HPPPeripheral::Instance hpp_instance;
+
                 hpp_instance.name = instance.name;
                 hpp_instance.variants = instance.variants;
 
@@ -805,7 +806,6 @@ int main(int argc, char* argv[])
 
                     std::print(p_file, "{} = {}{}\n", hpp_pin.name, hpp_pin.value, &(hpp_pin) != &(hpp_instance.pins.back()) ? "," : "");
                     std::print(p_file, "#endif\n");
-
                 }
                 std::print(p_file, "}};\n");
                 std::print(p_file, "#endif\n");
@@ -1493,6 +1493,106 @@ int main(int argc, char* argv[])
                                hpp_peripheral.name,
                                hpp_register.name);
                     std::print(p_file, "}}\n");
+                }
+
+                if (false == hpp_register.wo.is_empty() || false == hpp_register.ro.is_empty() || false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "\n");
+                    std::print(p_file, "// {}::{} macros\n", hpp_peripheral.name, hpp_register.name);
+                }
+
+                if (false == hpp_register.wo.is_empty())
+                {
+                    for (const auto& flag : hpp_register.wo.flags)
+                    {
+                        std::print(p_file, "#define {} {}::{}::{}::{}\n", flag.macro, peripherial_namespace, hpp_peripheral.name, hpp_register.name, flag.name);
+                    }
+                    for (const auto& hpp_enum : hpp_register.wo.enums)
+                    {
+                        for (const auto& value : hpp_enum.values)
+                        {
+                            std::print(p_file,
+                                       "#define {} {}::{}::{}::{}::{}\n",
+                                       value.macro,
+                                       peripherial_namespace,
+                                       hpp_peripheral.name,
+                                       hpp_register.name,
+                                       hpp_enum.name,
+                                       value.name);
+                        }
+                    }
+                    for (const auto& hpp_range : hpp_register.wo.ranges)
+                    {
+                        std::print(p_file,
+                                   "#define {} {}::{}::{}::{}\n",
+                                   hpp_range.macro,
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_range.name);
+                    }
+                }
+                if (false == hpp_register.ro.is_empty())
+                {
+                    for (const auto& flag : hpp_register.ro.flags)
+                    {
+                        std::print(p_file, "#define {} {}::{}::{}::{}\n", flag.macro, peripherial_namespace, hpp_peripheral.name, hpp_register.name, flag.name);
+                    }
+                    for (const auto& hpp_enum : hpp_register.ro.enums)
+                    {
+                        for (const auto& value : hpp_enum.values)
+                        {
+                            std::print(p_file,
+                                       "#define {} {}::{}::{}::{}::{}\n",
+                                       value.macro,
+                                       peripherial_namespace,
+                                       hpp_peripheral.name,
+                                       hpp_register.name,
+                                       hpp_enum.name,
+                                       value.name);
+                        }
+                    }
+                    for (const auto& hpp_range : hpp_register.ro.ranges)
+                    {
+                        std::print(p_file,
+                                   "#define {} {}::{}::{}::{}\n",
+                                   hpp_range.macro,
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_range.name);
+                    }
+                }
+                if (false == hpp_register.rw.is_empty())
+                {
+                    for (const auto& flag : hpp_register.rw.flags)
+                    {
+                        std::print(p_file, "#define {} {}::{}::{}::{}\n", flag.macro, peripherial_namespace, hpp_peripheral.name, hpp_register.name, flag.name);
+                    }
+                    for (const auto& hpp_enum : hpp_register.rw.enums)
+                    {
+                        for (const auto& value : hpp_enum.values)
+                        {
+                            std::print(p_file,
+                                       "#define {} {}::{}::{}::{}::{}\n",
+                                       value.macro,
+                                       peripherial_namespace,
+                                       hpp_peripheral.name,
+                                       hpp_register.name,
+                                       hpp_enum.name,
+                                       value.name);
+                        }
+                    }
+                    for (const auto& hpp_range : hpp_register.rw.ranges)
+                    {
+                        std::print(p_file,
+                                   "#define {} {}::{}::{}::{}\n",
+                                   hpp_range.macro,
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_range.name);
+                    }
                 }
             }
         }
