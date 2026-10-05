@@ -476,21 +476,109 @@ int main(int argc, char* argv[])
 
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     const auto local_time = std::chrono::current_zone()->to_local(now);
+    const auto peripherial_namespace =
+        std::format("xmcu::soc::{}::{}::{}::{}::{}", udd.mcu.vendor, udd.cpu.architecture, udd.cpu.name, udd.mcu.family, udd.mcu.rm);
 
-    struct HPPFile
+    struct HPPPeripheral
     {
-        struct Peripheral
+        struct Register
         {
-            std::string begin;
-            std::string end;
-            std::vector<std::string> registers;
-            std::vector<std::string> operators;
-            std::vector<std::string> macros;
-            std::vector<std::string> instances;
+            struct Flag
+            {
+                std::string_view name;
+                std::string_view macro;
+                std::string_view description;
+                std::string_view offset;
+            };
+            struct Enum
+            {
+                struct Value
+                {
+                    std::string_view name;
+                    std::string_view macro;
+                    std::string_view description;
+                    std::string_view value;
+                };
+
+                std::string_view name;
+                std::string_view macro;
+                std::string_view description;
+                std::string_view width;
+                std::string_view offset;
+
+                std::vector<Value> values;
+            };
+            struct Range
+            {
+                std::string_view name;
+                std::string_view macro;
+                std::string_view description;
+                std::string_view offset;
+                std::string_view width;
+            };
+
+            struct
+            {
+                std::vector<Flag> flags;
+                std::vector<Enum> enums;
+                std::vector<Range> ranges;
+
+                bool is_empty() const
+                {
+                    return this->flags.empty() && this->enums.empty() && this->ranges.empty();
+                }
+            } ro;
+            struct
+            {
+                std::vector<Flag> flags;
+                std::vector<Enum> enums;
+                std::vector<Range> ranges;
+
+                bool is_empty() const
+                {
+                    return this->flags.empty() && this->enums.empty() && this->ranges.empty();
+                }
+            } wo;
+            struct
+            {
+                std::vector<Flag> flags;
+                std::vector<Enum> enums;
+                std::vector<Range> ranges;
+
+                bool is_empty() const
+                {
+                    return this->flags.empty() && this->enums.empty() && this->ranges.empty();
+                }
+            } rw;
+
+            std::string name;
+            std::string description;
+            bool indexed = false;
+        };
+        struct Instance
+        {
+            struct Pin
+            {
+                std::string_view name;
+                std::string_view macro;
+                std::string_view value;
+
+                std::vector<std::string_view> variants;
+            };
+
+            std::string_view name;
+            std::vector<std::string_view> variants;
+            std::vector<Pin> pins;
         };
 
-        std::vector<Peripheral> peripherals;
+        std::string_view name;
+        std::string_view description;
+
+        std::vector<Register> registers;
+        std::vector<Instance> instances;
     };
+
+    std::vector<HPPPeripheral> hpp_peripherals;
 
     std::print(p_file, "#pragma once\n\n");
     std::print(p_file, "{}\n", r::eula);
@@ -504,1709 +592,912 @@ int main(int argc, char* argv[])
     std::print(p_file, "namespace xmcu {{\n");
     std::print(p_file, "{}\n", r::non_constructible_class);
     std::print(p_file, "}}\n\n");
-    std::print(p_file, "namespace xmcu::soc::{}::{}::{}::{}::{} {{\n", udd.mcu.vendor, udd.cpu.architecture, udd.cpu.name, udd.mcu.family, udd.mcu.rm);
-
-    HPPFile file;
+    std::print(p_file, "namespace {} {{\n", peripherial_namespace);
 
     for (const auto& bus : udd.buses)
     {
         for (const auto& peripheral : bus.peripherals)
         {
-            HPPFile::Peripheral hpp_peripheral;
-
-            std::format_to(std::back_inserter(hpp_peripheral.begin), "// {}\n", peripheral.description);
-            std::format_to(std::back_inserter(hpp_peripheral.begin), "struct {}{{\n", peripheral.name);
-            std::format_to(std::back_inserter(hpp_peripheral.end), "\nstruct Peripheral\n");
-            std::format_to(std::back_inserter(hpp_peripheral.end), "{{\n");
-
-            for (const auto& instance : peripheral.instances)
-            {
-                for (const auto& instance : peripheral.instances)
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral.begin), "#if defined ");
-                    for (const auto& variant : instance.variants)
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral.begin), "{}", variant);
-
-                        if (&variant != &(instance.variants.back()))
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral.begin), " ||");
-                        }
-                    }
-                    std::format_to(std::back_inserter(hpp_peripheral.begin), "\nenum class {}", instance.name);
-
-                    if (false == instance.pins.empty())
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral.begin), "\n{{\n");
-                        for (const auto& pin : instance.pins)
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral.begin), "#if defined ");
-                            for (const auto& variant : pin.variants)
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral.begin), "{}", variant);
-
-                                if (&variant != &(pin.variants.back()))
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral.begin), " ||");
-                                }
-                            }
-
-                            std::format_to(std::back_inserter(hpp_peripheral.begin), "\n{} = {}", pin.name.default_, pin.value);
-
-                            if (&pin != &(instance.pins.back()))
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral.begin), ",");
-                            }
-                            std::format_to(std::back_inserter(hpp_peripheral.begin), "\n#endif\n");
-                        }
-                        std::format_to(std::back_inserter(hpp_peripheral.begin), "}};\n");
-                    }
-                    else
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral.begin), ";\n");
-                    }
-                    std::format_to(std::back_inserter(hpp_peripheral.begin), "#endif\n");
-                    std::format_to(std::back_inserter(hpp_peripheral.begin), "\n");
-                }
-            }
-
+            HPPPeripheral hpp_peripheral { .name = peripheral.name, .description = peripheral.description };
             for (const auto& reg : peripheral.registers)
             {
-                std::format_to(std::back_inserter(hpp_peripheral.end), "{} {}; // {}\n", reg.name, to_lower(reg.name), reg.description);
+                HPPPeripheral::Register hpp_register;
 
-                std::string hpp_peripheral_register;
-                std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", reg.description);
-                std::format_to(std::back_inserter(hpp_peripheral_register), "struct {}{{\n", reg.name);
-                std::format_to(std::back_inserter(hpp_peripheral_register), "enum class Data : std::uint32_t;\n\n", reg.name);
-
-                std::vector<UniversalDeviceDescriptor::Bus::Peripheral::Register::Field> ro_fields[3];
-                std::vector<UniversalDeviceDescriptor::Bus::Peripheral::Register::Field> wo_fields[3];
-                std::vector<UniversalDeviceDescriptor::Bus::Peripheral::Register::Field> rw_fields[3];
-
-                std::uint32_t read_mask = 0x0u;
-                std::uint32_t write_mask = 0x0u;
+                hpp_register.description = reg.description;
+                hpp_register.name = reg.name;
+                hpp_register.indexed = 1u == reg.fields.size() && true == reg.fields[0].indexed;
 
                 for (const auto& field : reg.fields)
                 {
                     if ("ro" == field.access)
                     {
-                        if ("1" == field.width && true == field.enums.empty())
+                        if (false == field.enums.empty())
                         {
-                            ro_fields[0].emplace_back(field);
-                        }
-                        else if (false == field.enums.empty())
-                        {
-                            ro_fields[1].emplace_back(field);
+                            HPPPeripheral::Register::Enum hpp_enum { .name = field.name.default_,
+                                                                     .macro = field.name.macro,
+                                                                     .description = field.description,
+                                                                     .width = field.width,
+                                                                     .offset = field.offset };
+
+                            for (const auto& en : field.enums)
+                            {
+                                hpp_enum.values.push_back(
+                                    HPPPeripheral::Register::Enum::Value { .name = en.name.default_, .macro = en.name.macro, .value = en.value });
+                            }
+
+                            hpp_register.ro.enums.push_back(hpp_enum);
                         }
                         else
                         {
-                            ro_fields[2].emplace_back(field);
+                            if ("1" == field.width)
+                            {
+                                hpp_register.ro.flags.push_back(HPPPeripheral::Register::Flag {
+                                    .name = field.name.default_, .macro = field.name.macro, .description = field.description, .offset = field.offset });
+                            }
+                            else
+                            {
+                                hpp_register.ro.ranges.push_back(HPPPeripheral::Register::Range { .name = field.name.default_,
+                                                                                                  .macro = field.name.macro,
+                                                                                                  .description = field.description,
+                                                                                                  .offset = field.offset,
+                                                                                                  .width = field.width });
+                            }
                         }
                     }
 
                     if ("wo" == field.access)
                     {
-                        if ("1" == field.width && true == field.enums.empty())
+                        if (false == field.enums.empty())
                         {
-                            wo_fields[0].emplace_back(field);
-                        }
-                        else if (false == field.enums.empty())
-                        {
-                            wo_fields[1].emplace_back(field);
+                            HPPPeripheral::Register::Enum hpp_enum { .name = field.name.default_,
+                                                                     .macro = field.name.macro,
+                                                                     .description = field.description,
+                                                                     .width = field.width,
+                                                                     .offset = field.offset };
+
+                            for (const auto& en : field.enums)
+                            {
+                                hpp_enum.values.push_back(
+                                    HPPPeripheral::Register::Enum::Value { .name = en.name.default_, .macro = en.name.macro, .value = en.value });
+                            }
+
+                            hpp_register.wo.enums.push_back(hpp_enum);
                         }
                         else
                         {
-                            wo_fields[2].emplace_back(field);
+                            if ("1" == field.width)
+                            {
+                                hpp_register.wo.flags.push_back(HPPPeripheral::Register::Flag {
+                                    .name = field.name.default_, .macro = field.name.macro, .description = field.description, .offset = field.offset });
+                            }
+                            else
+                            {
+                                hpp_register.wo.ranges.push_back(HPPPeripheral::Register::Range { .name = field.name.default_,
+                                                                                                  .macro = field.name.macro,
+                                                                                                  .description = field.description,
+                                                                                                  .offset = field.offset,
+                                                                                                  .width = field.width });
+                            }
                         }
                     }
 
                     if ("rw" == field.access)
                     {
-                        if ("1" == field.width && true == field.enums.empty())
+                        if (false == field.enums.empty())
                         {
-                            rw_fields[0].emplace_back(field);
-                        }
-                        else if (false == field.enums.empty())
-                        {
-                            rw_fields[1].emplace_back(field);
+                            HPPPeripheral::Register::Enum hpp_enum { .name = field.name.default_,
+                                                                     .macro = field.name.macro,
+                                                                     .description = field.description,
+                                                                     .width = field.width,
+                                                                     .offset = field.offset };
+
+                            for (const auto& en : field.enums)
+                            {
+                                hpp_enum.values.push_back(HPPPeripheral::Register::Enum::Value {
+                                    .name = en.name.default_, .macro = en.name.macro, .description = en.description, .value = en.value });
+                            }
+
+                            hpp_register.rw.enums.push_back(hpp_enum);
                         }
                         else
                         {
-                            rw_fields[2].emplace_back(field);
-                        }
-                    }
-                }
-
-                if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "enum class ROData : std::uint32_t;\n", reg.name);
-
-                    for (const auto& field : ro_fields[0])
-                    {
-                        std::uint32_t offset = 0x0u;
-                        std::from_chars(&(field.offset[0]), &(field.offset.back()) + 1u, offset);
-
-                        read_mask = read_mask | (1u << offset);
-                        write_mask = write_mask | (1u << offset);
-                    }
-                    for (const auto& field : ro_fields[1])
-                    {
-                        std::uint32_t offset = 0x0u;
-                        std::from_chars(&(field.offset[0]), &(field.offset.back()) + 1u, offset);
-
-                        for (const auto& e : field.enums)
-                        {
-                            std::uint32_t value = 0x0u;
-                            std::from_chars(&(e.value[0]), &(e.value.back()) + 1u, value);
-
-                            read_mask = read_mask | (value << offset);
-                            write_mask = write_mask | (value << offset);
-                        }
-                    }
-                    for (const auto& field : ro_fields[2])
-                    {
-                        std::uint32_t offset = 0x0u;
-                        std::uint32_t width = 0u;
-
-                        std::from_chars(&(field.offset[0]), &(field.offset.back()) + 1u, offset);
-                        std::from_chars(&(field.width[0]), &(field.width.back()) + 1u, width);
-
-                        std::uint32_t mask = get_hex_bitmask(width) << offset;
-
-                        read_mask = mask | read_mask;
-                        write_mask = mask | write_mask;
-                    }
-                }
-                if (false == wo_fields[0].empty() || false == wo_fields[1].empty() || false == wo_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "enum class WOData : std::uint32_t;\n", reg.name);
-
-                    for (const auto& field : wo_fields[0])
-                    {
-                        std::uint32_t offset = 0x0u;
-                        std::from_chars(&(field.offset[0]), &(field.offset.back()) + 1u, offset);
-
-                        read_mask = read_mask | (1u << offset);
-                        write_mask = write_mask | (1u << offset);
-                    }
-                    for (const auto& field : wo_fields[1])
-                    {
-                        std::uint32_t offset = 0x0u;
-                        std::from_chars(&(field.offset[0]), &(field.offset.back()) + 1u, offset);
-
-                        for (const auto& e : field.enums)
-                        {
-                            std::uint32_t value = 0x0u;
-                            std::from_chars(&(e.value[0]), &(e.value.back()) + 1u, value);
-
-                            read_mask = read_mask | (value << offset);
-                            write_mask = write_mask | (value << offset);
-                        }
-                    }
-                    for (const auto& field : wo_fields[2])
-                    {
-                        std::uint32_t offset = 0x0u;
-                        std::uint32_t width = 0u;
-
-                        std::from_chars(&(field.offset[0]), &(field.offset.back()) + 1u, offset);
-                        std::from_chars(&(field.width[0]), &(field.width.back()) + 1u, width);
-
-                        std::uint32_t mask = get_hex_bitmask(width) << offset;
-
-                        read_mask = mask | read_mask;
-                        write_mask = mask | write_mask;
-                    }
-                }
-                if (false == rw_fields[0].empty() || false == rw_fields[1].empty() || false == rw_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "enum class RWData : std::uint32_t;\n", reg.name);
-
-                    for (const auto& field : rw_fields[0])
-                    {
-                        std::uint32_t offset = 0x0u;
-                        std::from_chars(&(field.offset[0]), &(field.offset.back()) + 1u, offset);
-
-                        read_mask = read_mask | (1u << offset);
-                        write_mask = write_mask | (1u << offset);
-                    }
-                    for (const auto& field : rw_fields[1])
-                    {
-                        std::uint32_t offset = 0x0u;
-                        std::from_chars(&(field.offset[0]), &(field.offset.back()) + 1u, offset);
-
-                        for (const auto& e : field.enums)
-                        {
-                            std::uint32_t value = 0x0u;
-                            std::from_chars(&(e.value[0]), &(e.value.back()) + 1u, value);
-
-                            read_mask = read_mask | (value << offset);
-                            write_mask = write_mask | (value << offset);
-                        }
-                    }
-                    for (const auto& field : rw_fields[2])
-                    {
-                        std::uint32_t offset = 0x0u;
-                        std::uint32_t width = 0u;
-
-                        std::from_chars(&(field.offset[0]), &(field.offset.back()) + 1u, offset);
-                        std::from_chars(&(field.width[0]), &(field.width.back()) + 1u, width);
-
-                        std::uint32_t mask = get_hex_bitmask(width) << offset;
-
-                        read_mask = mask | read_mask;
-                        write_mask = mask | write_mask;
-                    }
-                }
-
-                if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty() || false == wo_fields[0].empty() ||
-                    false == wo_fields[1].empty() || false == wo_fields[2].empty() || false == rw_fields[0].empty() || false == rw_fields[1].empty() ||
-                    false == rw_fields[2].empty())
-                {
-                    std::string hpp_peripheral_register_operator;
-                    std::format_to(std::back_inserter(hpp_peripheral_register_operator), "\n// {}::{} operators\n", peripheral.name, reg.name);
-
-                    if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty())
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<typename Field> concept {}_{}_ROField = xmcu::soc::{}::{}::{}::{}::{}::{}::{}::is_ro_field_v<Field>;\n",
-                                       to_upper(peripheral.name),
-                                       reg.name,
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                    }
-
-                    if (false == wo_fields[0].empty() || false == wo_fields[1].empty() || false == wo_fields[2].empty())
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<typename Field> concept {}_{}_WOField = xmcu::soc::{}::{}::{}::{}::{}::{}::{}::is_wo_field_v<Field>;\n",
-                                       to_upper(peripheral.name),
-                                       reg.name,
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                    }
-
-                    if (false == rw_fields[0].empty() || false == rw_fields[1].empty() || false == rw_fields[2].empty())
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<typename Field> concept {}_{}_RWField = xmcu::soc::{}::{}::{}::{}::{}::{}::{}::is_rw_field_v<Field>;\n",
-                                       to_upper(peripheral.name),
-                                       reg.name,
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                    }
-
-                    std::format_to(std::back_inserter(hpp_peripheral_register_operator), "\n");
-
-                    if (false == wo_fields[0].empty() || false == wo_fields[1].empty() || false == wo_fields[2].empty())
-                    {
-                        std::format_to(
-                            std::back_inserter(hpp_peripheral_register_operator),
-                            "template<> constexpr bool "
-                            "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_wo_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::WOData> = true;\n",
-                            udd.mcu.vendor,
-                            udd.cpu.architecture,
-                            udd.cpu.name,
-                            udd.mcu.family,
-                            udd.mcu.rm,
-                            peripheral.name,
-                            reg.name);
-
-                        if (false == wo_fields[0].empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                           "template<> constexpr bool "
-                                           "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_wo_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::"
-                                           "WOFlag> = true;\n",
-                                           udd.mcu.vendor,
-                                           udd.cpu.architecture,
-                                           udd.cpu.name,
-                                           udd.mcu.family,
-                                           udd.mcu.rm,
-                                           peripheral.name,
-                                           reg.name);
-                        }
-                        if (false == wo_fields[1].empty())
-                        {
-                            for (const auto& field : wo_fields[1])
+                            if ("1" == field.width)
                             {
-                                if (false == field.name.default_.empty())
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                                   "template<> constexpr bool "
-                                                   "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_rw_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::{"
-                                                   "7}> = true;\n",
-                                                   udd.mcu.vendor,
-                                                   udd.cpu.architecture,
-                                                   udd.cpu.name,
-                                                   udd.mcu.family,
-                                                   udd.mcu.rm,
-                                                   peripheral.name,
-                                                   reg.name,
-                                                   field.name.default_);
-                                }
+                                hpp_register.rw.flags.push_back(HPPPeripheral::Register::Flag {
+                                    .name = field.name.default_, .macro = field.name.macro, .description = field.description, .offset = field.offset });
                             }
-                        }
-                        if (false == wo_fields[2].empty())
-                        {
-                            for (const auto& field : wo_fields[2])
+                            else
                             {
-                                if (false == field.name.default_.empty())
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                                   "template<> constexpr bool "
-                                                   "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_wo_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::{"
-                                                   "7}> = true;\n",
-                                                   udd.mcu.vendor,
-                                                   udd.cpu.architecture,
-                                                   udd.cpu.name,
-                                                   udd.mcu.family,
-                                                   udd.mcu.rm,
-                                                   peripheral.name,
-                                                   reg.name,
-                                                   to_upper(field.name.default_));
-                                }
-                            }
-                        }
-                    }
-                    if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty())
-                    {
-                        std::format_to(
-                            std::back_inserter(hpp_peripheral_register_operator),
-                            "template<> constexpr bool "
-                            "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_ro_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::ROData> = true;\n",
-                            udd.mcu.vendor,
-                            udd.cpu.architecture,
-                            udd.cpu.name,
-                            udd.mcu.family,
-                            udd.mcu.rm,
-                            peripheral.name,
-                            reg.name);
-
-                        if (false == ro_fields[0].empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                           "template<> constexpr bool "
-                                           "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_ro_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::"
-                                           "ROFlag> = true;\n",
-                                           udd.mcu.vendor,
-                                           udd.cpu.architecture,
-                                           udd.cpu.name,
-                                           udd.mcu.family,
-                                           udd.mcu.rm,
-                                           peripheral.name,
-                                           reg.name);
-                        }
-                        if (false == ro_fields[1].empty())
-                        {
-                            for (const auto& field : ro_fields[1])
-                            {
-                                if (false == field.name.default_.empty())
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                                   "template<> constexpr bool "
-                                                   "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_ro_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::{"
-                                                   "7}> = true;\n",
-                                                   udd.mcu.vendor,
-                                                   udd.cpu.architecture,
-                                                   udd.cpu.name,
-                                                   udd.mcu.family,
-                                                   udd.mcu.rm,
-                                                   peripheral.name,
-                                                   reg.name,
-                                                   field.name.default_);
-                                }
-                            }
-                        }
-                        if (false == ro_fields[2].empty())
-                        {
-                            for (const auto& field : ro_fields[2])
-                            {
-                                if (false == field.name.default_.empty())
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                                   "template<> constexpr bool "
-                                                   "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_ro_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::{"
-                                                   "7}> = true;\n",
-                                                   udd.mcu.vendor,
-                                                   udd.cpu.architecture,
-                                                   udd.cpu.name,
-                                                   udd.mcu.family,
-                                                   udd.mcu.rm,
-                                                   peripheral.name,
-                                                   reg.name,
-                                                   to_upper(field.name.default_));
-                                }
-                            }
-                        }
-                    }
-                    if (false == rw_fields[0].empty() || false == rw_fields[1].empty() || false == rw_fields[2].empty())
-                    {
-                        std::format_to(
-                            std::back_inserter(hpp_peripheral_register_operator),
-                            "template<> constexpr bool "
-                            "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_rw_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::RWData> = true;\n",
-                            udd.mcu.vendor,
-                            udd.cpu.architecture,
-                            udd.cpu.name,
-                            udd.mcu.family,
-                            udd.mcu.rm,
-                            peripheral.name,
-                            reg.name);
-
-                        if (false == rw_fields[0].empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                           "template<> constexpr bool "
-                                           "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_rw_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::"
-                                           "RWFlag> = true;\n",
-                                           udd.mcu.vendor,
-                                           udd.cpu.architecture,
-                                           udd.cpu.name,
-                                           udd.mcu.family,
-                                           udd.mcu.rm,
-                                           peripheral.name,
-                                           reg.name);
-                        }
-                        if (false == rw_fields[1].empty())
-                        {
-                            for (const auto& field : rw_fields[1])
-                            {
-                                if (false == field.name.default_.empty())
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                                   "template<> constexpr bool "
-                                                   "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_rw_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::{"
-                                                   "7}> = true;\n",
-                                                   udd.mcu.vendor,
-                                                   udd.cpu.architecture,
-                                                   udd.cpu.name,
-                                                   udd.mcu.family,
-                                                   udd.mcu.rm,
-                                                   peripheral.name,
-                                                   reg.name,
-                                                   field.name.default_);
-                                }
-                            }
-                        }
-                        if (false == rw_fields[2].empty())
-                        {
-                            for (const auto& field : rw_fields[2])
-                            {
-                                if (false == field.name.default_.empty())
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                                   "template<> constexpr bool "
-                                                   "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::is_rw_field_v<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::{"
-                                                   "7}> = true;\n",
-                                                   udd.mcu.vendor,
-                                                   udd.cpu.architecture,
-                                                   udd.cpu.name,
-                                                   udd.mcu.family,
-                                                   udd.mcu.rm,
-                                                   peripheral.name,
-                                                   reg.name,
-                                                   to_upper(field.name.default_));
-                                }
-                            }
-                        }
-                    }
-
-                    std::format_to(std::back_inserter(hpp_peripheral_register_operator), "\n");
-
-                    if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty())
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::ROData>(static_cast<std::uint32_t>(left_a) | "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::ROData>(static_cast<std::uint32_t>(left_a) & "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right> inline constexpr auto operator^(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::ROData>(static_cast<std::uint32_t>(left_a) ^ "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right>\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "requires (false == std::is_same_v<Left, Right>)\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "inline constexpr bool operator==(Left left_a, Right right_a)\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<std::uint32_t>(left_a) == "
-                                       "static_cast<std::uint32_t>(right_a);\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-                    }
-                    if (false == wo_fields[0].empty() || false == wo_fields[1].empty() || false == wo_fields[2].empty())
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::WOData>(static_cast<std::uint32_t>(left_a) | "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::WOData>(static_cast<std::uint32_t>(left_a) & "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right>\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "requires (false == std::is_same_v<Left, Right>)\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "inline constexpr bool operator==(Left left_a, Right right_a)\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<std::uint32_t>(left_a) == "
-                                       "static_cast<std::uint32_t>(right_a);\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-                    }
-                    if (false == rw_fields[0].empty() || false == rw_fields[1].empty() || false == rw_fields[2].empty())
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::RWData>(static_cast<std::uint32_t>(left_a) | "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::RWData>(static_cast<std::uint32_t>(left_a) & "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline constexpr auto operator^(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::RWData>(static_cast<std::uint32_t>(left_a) ^ "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right>\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "requires (false == std::is_same_v<Left, Right>)\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "inline constexpr bool operator==(Left left_a, Right right_a)\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<std::uint32_t>(left_a) == "
-                                       "static_cast<std::uint32_t>(right_a);\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-                    }
-
-                    if ((false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty()) &&
-                        (false == rw_fields[0].empty() || false == rw_fields[1].empty() || false == rw_fields[2].empty()))
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_ROField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::ROData>(static_cast<std::uint32_t>(left_a) | "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_RWField Left, {0}_{1}_ROField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::ROData>(static_cast<std::uint32_t>(left_a) | "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-                    }
-                    if ((false == wo_fields[0].empty() || false == wo_fields[1].empty() || false == wo_fields[2].empty()) &&
-                        (false == rw_fields[0].empty() || false == rw_fields[1].empty() || false == rw_fields[2].empty()))
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_WOField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::WOData>(static_cast<std::uint32_t>(left_a) | "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "template<{0}_{1}_RWField Left, {0}_{1}_WOField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                                       to_upper(peripheral.name),
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator),
-                                       "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::WOData>(static_cast<std::uint32_t>(left_a) | "
-                                       "static_cast<std::uint32_t>(right_a));\n",
-                                       udd.mcu.vendor,
-                                       udd.cpu.architecture,
-                                       udd.cpu.name,
-                                       udd.mcu.family,
-                                       udd.mcu.rm,
-                                       peripheral.name,
-                                       reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register_operator), "}}\n");
-                    }
-
-                    hpp_peripheral.operators.emplace_back(hpp_peripheral_register_operator);
-
-                    std::string hpp_macros;
-                    std::format_to(std::back_inserter(hpp_macros), "\n// {}::{} macros\n", peripheral.name, reg.name);
-                    hpp_peripheral.macros.emplace_back(hpp_macros);
-                }
-
-                if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty() || false == wo_fields[0].empty() ||
-                    false == wo_fields[1].empty() || false == wo_fields[2].empty() || false == rw_fields[0].empty() || false == rw_fields[1].empty() ||
-                    false == rw_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                }
-
-                if (false == ro_fields[0].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "enum class ROFlag : std::uint32_t\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    for (const auto& field : ro_fields[0])
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{} = 0x1u << {}u", field.name.default_, field.offset);
-
-                        if (&field != &(ro_fields[0].back()))
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), ",");
-                        }
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", field.description);
-
-                        if (false == field.name.macro.empty())
-                        {
-                            std::string macro;
-                            std::format_to(std::back_inserter(macro),
-                                           "#define {} xmcu::soc::{}::{}::{}::{}::{}::{}::{}::{}\n",
-                                           field.name.macro,
-                                           udd.mcu.vendor,
-                                           udd.cpu.architecture,
-                                           udd.cpu.name,
-                                           udd.mcu.family,
-                                           udd.mcu.rm,
-                                           peripheral.name,
-                                           reg.name,
-                                           field.name.default_);
-                            hpp_peripheral.macros.push_back(macro);
-                        }
-                    }
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-                }
-                if (false == ro_fields[1].empty())
-                {
-                    for (const auto& field : ro_fields[1])
-                    {
-                        if (false == field.name.default_.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "enum class {} : std::uint32_t\n", field.name.default_);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            for (const auto& en : field.enums)
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {}u << {}u", en.name.default_, en.value, field.offset);
-
-                                if (&en != &(field.enums.back()))
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register), ",");
-                                }
-
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", en.description);
-
-                                if (false == field.name.macro.empty())
-                                {
-                                    std::string macro;
-                                    std::format_to(std::back_inserter(macro),
-                                                   "#define {} xmcu::soc::{}::{}::{}::{}::{}::{}::{}::{}::{}\n",
-                                                   en.name.macro,
-                                                   udd.mcu.vendor,
-                                                   udd.cpu.architecture,
-                                                   udd.cpu.name,
-                                                   udd.mcu.family,
-                                                   udd.mcu.rm,
-                                                   peripheral.name,
-                                                   reg.name,
-                                                   field.name.default_,
-                                                   en.name.default_);
-                                    hpp_peripheral.macros.push_back(macro);
-                                }
-                            }
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-                        }
-                        else if (true == field.indexed && 1u == ro_fields[1].size()) // indexed flag for whole register
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "enum class ROFlag : std::uint32_t\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            for (const auto& en : field.enums)
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {}", en.name.default_, en.value);
-
-                                if (&en != &(field.enums.back()))
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register), ",");
-                                }
-
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", en.description);
-                            }
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "using enum ROFlag;\n");
-
-                            // add << operator
-                            for (const auto& instance : peripheral.instances)
-                            {
-                                std::string shift_operator;
-                                std::format_to(std::back_inserter(shift_operator),
-                                               "inline constexpr auto operator << (xmcu::soc::{2}::{3}::{4}::{5}::{6}::{7}::{9}::ROFlag left_a, "
-                                               "xmcu::soc::{2}::{3}::{4}::{5}::{6}::{7}::{8} right_a)\n",
-                                               to_upper(peripheral.name),
-                                               reg.name,
-                                               udd.mcu.vendor,
-                                               udd.cpu.architecture,
-                                               udd.cpu.name,
-                                               udd.mcu.family,
-                                               udd.mcu.rm,
-                                               peripheral.name,
-                                               instance.name,
-                                               reg.name);
-                                std::format_to(std::back_inserter(shift_operator), "{{\n");
-                                std::format_to(std::back_inserter(shift_operator),
-                                               "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::ROData>(static_cast<std::uint32_t>(left_a) << "
-                                               "(static_cast<std::uint32_t>(right_a) * {7}u));\n",
-                                               udd.mcu.vendor,
-                                               udd.cpu.architecture,
-                                               udd.cpu.name,
-                                               udd.mcu.family,
-                                               udd.mcu.rm,
-                                               peripheral.name,
-                                               reg.name,
-                                               field.width);
-                                std::format_to(std::back_inserter(shift_operator), "}}\n");
-
-                                hpp_peripheral.operators.push_back(shift_operator);
+                                hpp_register.rw.ranges.push_back(HPPPeripheral::Register::Range { .name = field.name.default_,
+                                                                                                  .macro = field.name.macro,
+                                                                                                  .description = field.description,
+                                                                                                  .offset = field.offset,
+                                                                                                  .width = field.width });
                             }
                         }
                     }
                 }
-                if (false == ro_fields[2].empty())
-                {
-                    for (const auto& field : ro_fields[2])
-                    {
-                        if (false == field.name.macro.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", field.description);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "struct {}\n", to_upper(field.name.default_));
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register),
-                                           "{}(std::uint32_t value_a): data(static_cast<ROData>((value_a & mask) << offset)){{}}\n\n",
-                                           to_upper(field.name.default_));
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::size_t offset = {}u;\n", field.offset);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::size_t width = {}u;\n", field.width);
-                            std::format_to(
-                                std::back_inserter(hpp_peripheral_register), "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(field.width));
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "operator ROData() const\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return this->data;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "operator std::uint32_t() const\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return static_cast<std::uint32_t>(this->data);\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "private:\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "ROData data;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-
-                            if (false == field.name.macro.empty())
-                            {
-                                std::string macro;
-                                std::format_to(std::back_inserter(macro),
-                                               "#define {} xmcu::soc::{}::{}::{}::{}::{}::{}::{}::{}\n",
-                                               field.name.macro,
-                                               udd.mcu.vendor,
-                                               udd.cpu.architecture,
-                                               udd.cpu.name,
-                                               udd.mcu.family,
-                                               udd.mcu.rm,
-                                               peripheral.name,
-                                               reg.name,
-                                               to_upper(field.name.default_));
-                                hpp_peripheral.macros.push_back(macro);
-                            }
-                        }
-                        else if (true == field.indexed && 1u == ro_fields[2].size()) // indexed value for whole register
-                        {
-                        }
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "\n\n");
-                    }
-                }
-
-                bool wodata_assigment_operator_generated = false;
-                if (false == wo_fields[0].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "enum class WOFlag : std::uint32_t\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    for (const auto& field : wo_fields[0])
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{} = 0x1u << {}u", field.name.default_, field.offset);
-
-                        if (&field != &(wo_fields[0].back()))
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), ",");
-                        }
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", field.description);
-
-                        if (false == field.name.macro.empty())
-                        {
-                            std::string macro;
-
-                            std::format_to(std::back_inserter(macro),
-                                           "#define {} xmcu::soc::{}::{}::{}::{}::{}::{}::{}::{}\n",
-                                           field.name.macro,
-                                           udd.mcu.vendor,
-                                           udd.cpu.architecture,
-                                           udd.cpu.name,
-                                           udd.mcu.family,
-                                           udd.mcu.rm,
-                                           peripheral.name,
-                                           reg.name,
-                                           field.name.default_);
-                            hpp_peripheral.macros.push_back(macro);
-                        }
-                    }
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-                }
-                if (false == wo_fields[1].empty())
-                {
-                    for (const auto& field : wo_fields[1])
-                    {
-                        if (false == field.name.default_.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "enum class {} : std::uint32_t\n", field.name.default_);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            for (const auto& en : field.enums)
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {}u << {}u", en.name.default_, en.value, field.offset);
-
-                                if (&en != &(field.enums.back()))
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register), ",");
-                                }
-
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", en.description);
-
-                                if (false == field.name.macro.empty())
-                                {
-                                    std::string macro;
-
-                                    std::format_to(std::back_inserter(macro),
-                                                   "#define {} xmcu::soc::{}::{}::{}::{}::{}::{}::{}::{}::{}\n",
-                                                   en.name.macro,
-                                                   udd.mcu.vendor,
-                                                   udd.cpu.architecture,
-                                                   udd.cpu.name,
-                                                   udd.mcu.family,
-                                                   udd.mcu.rm,
-                                                   peripheral.name,
-                                                   reg.name,
-                                                   field.name.default_,
-                                                   en.name.default_);
-                                    hpp_peripheral.macros.push_back(macro);
-                                }
-                            }
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-                        }
-                        else if (true == field.indexed && 1u == wo_fields[1].size()) // indexed flag for whole register
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "enum class WOFlag : std::uint32_t\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            for (const auto& en : field.enums)
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {}", en.name.default_, en.value);
-
-                                if (&en != &(field.enums.back()))
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register), ",");
-                                }
-
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", en.description);
-                            }
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "using enum WOFlag;\n");
-
-                            if (false == wodata_assigment_operator_generated)
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (WOData data_a)\n", reg.name);
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(data_a);\n");
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                                wodata_assigment_operator_generated = true;
-                            }
-
-                            // add << operator
-                            for (const auto& instance : peripheral.instances)
-                            {
-                                std::string shift_operator;
-                                std::format_to(std::back_inserter(shift_operator),
-                                               "inline constexpr auto operator << (xmcu::soc::{2}::{3}::{4}::{5}::{6}::{7}::{9}::WOFlag left_a, "
-                                               "xmcu::soc::{2}::{3}::{4}::{5}::{6}::{7}::{8} right_a)\n",
-                                               to_upper(peripheral.name),
-                                               reg.name,
-                                               udd.mcu.vendor,
-                                               udd.cpu.architecture,
-                                               udd.cpu.name,
-                                               udd.mcu.family,
-                                               udd.mcu.rm,
-                                               peripheral.name,
-                                               instance.name,
-                                               reg.name);
-                                std::format_to(std::back_inserter(shift_operator), "{{\n");
-                                std::format_to(std::back_inserter(shift_operator),
-                                               "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::WOData>(static_cast<std::uint32_t>(left_a) << "
-                                               "(static_cast<std::uint32_t>(right_a) * {7}u));\n",
-                                               udd.mcu.vendor,
-                                               udd.cpu.architecture,
-                                               udd.cpu.name,
-                                               udd.mcu.family,
-                                               udd.mcu.rm,
-                                               peripheral.name,
-                                               reg.name,
-                                               field.width);
-                                std::format_to(std::back_inserter(shift_operator), "}}\n");
-
-                                hpp_peripheral.operators.push_back(shift_operator);
-                            }
-                        }
-                    }
-                }
-                if (false == wo_fields[2].empty())
-                {
-                    for (const auto& field : wo_fields[2])
-                    {
-                        if (false == field.name.default_.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", field.description);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "struct {}\n", to_upper(field.name.default_));
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register),
-                                           "{}(std::uint32_t value_a): data(static_cast<WOData>((value_a & mask) << offset)){{}}\n\n",
-                                           to_upper(field.name.default_));
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::size_t offset = {}u;\n", field.offset);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::size_t width = {}u;\n", field.width);
-                            std::format_to(
-                                std::back_inserter(hpp_peripheral_register), "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(field.width));
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "operator WOData() const\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return this->data;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "operator std::uint32_t() const\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return static_cast<std::uint32_t>(this->data);\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "private:\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "WOData data;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-
-                            if (false == field.name.macro.empty())
-                            {
-                                std::string macro;
-                                std::format_to(std::back_inserter(macro),
-                                               "#define {} xmcu::soc::{}::{}::{}::{}::{}::{}::{}::{}\n",
-                                               field.name.macro,
-                                               udd.mcu.vendor,
-                                               udd.cpu.architecture,
-                                               udd.cpu.name,
-                                               udd.mcu.family,
-                                               udd.mcu.rm,
-                                               peripheral.name,
-                                               reg.name,
-                                               to_upper(field.name.default_));
-                                hpp_peripheral.macros.push_back(macro);
-                            }
-                        }
-                        else if (true == field.indexed && 1u == wo_fields[2].size()) // indexed value for whole register
-                        {
-                        }
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "\n\n");
-                    }
-                }
-
-                bool rwdata_assigment_operator_generated = false;
-                if (false == rw_fields[0].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "enum class RWFlag : std::uint32_t\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    for (const auto& field : rw_fields[0])
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{} = 0x1u << {}u", field.name.default_, field.offset);
-
-                        if (&field != &(rw_fields[0].back()))
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), ",");
-                        }
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", field.description);
-
-                        if (false == field.name.macro.empty())
-                        {
-                            std::string macro;
-                            std::format_to(std::back_inserter(macro),
-                                           "#define {} xmcu::soc::{}::{}::{}::{}::{}::{}::{}::{}\n",
-                                           field.name.macro,
-                                           udd.mcu.vendor,
-                                           udd.cpu.architecture,
-                                           udd.cpu.name,
-                                           udd.mcu.family,
-                                           udd.mcu.rm,
-                                           peripheral.name,
-                                           reg.name,
-                                           field.name.default_);
-                            hpp_peripheral.macros.push_back(macro);
-                        }
-                    }
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-                }
-                if (false == rw_fields[1].empty())
-                {
-                    for (const auto& field : rw_fields[1])
-                    {
-                        if (false == field.name.default_.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "enum class {} : std::uint32_t\n", field.name.default_);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            for (const auto& en : field.enums)
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {}u << {}u", en.name.default_, en.value, field.offset);
-
-                                if (&en != &(field.enums.back()))
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register), ",");
-                                }
-
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", en.description);
-
-                                if (false == field.name.macro.empty())
-                                {
-                                    std::string macro;
-
-                                    std::format_to(std::back_inserter(macro),
-                                                   "#define {} xmcu::soc::{}::{}::{}::{}::{}::{}::{}::{}::{}\n",
-                                                   en.name.macro,
-                                                   udd.mcu.vendor,
-                                                   udd.cpu.architecture,
-                                                   udd.cpu.name,
-                                                   udd.mcu.family,
-                                                   udd.mcu.rm,
-                                                   peripheral.name,
-                                                   reg.name,
-                                                   field.name.default_,
-                                                   en.name.default_);
-                                    hpp_peripheral.macros.push_back(macro);
-                                }
-                            }
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-                        }
-                        else if (true == field.indexed && 1u == rw_fields[1].size()) // indexed flag for whole register
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "enum class RWFlag : std::uint32_t\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            for (const auto& en : field.enums)
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{} = {}", en.name.default_, en.value);
-
-                                if (&en != &(field.enums.back()))
-                                {
-                                    std::format_to(std::back_inserter(hpp_peripheral_register), ",");
-                                }
-
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", en.description);
-                            }
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "using enum RWFlag;\n");
-
-                            if (false == rwdata_assigment_operator_generated)
-                            {
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (RWData data_a)\n", reg.name);
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(data_a);\n");
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                                std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                                rwdata_assigment_operator_generated = true;
-                            }
-
-                            // add << operator
-                            for (const auto& instance : peripheral.instances)
-                            {
-                                std::string shift_operator;
-                                std::format_to(std::back_inserter(shift_operator), "#if defined ");
-                                for (const auto& variant : instance.variants)
-                                {
-                                    std::format_to(std::back_inserter(shift_operator), "{}", variant);
-
-                                    if (&variant != &(instance.variants.back()))
-                                    {
-                                        std::format_to(std::back_inserter(shift_operator), " ||");
-                                    }
-                                }
-                                std::format_to(std::back_inserter(shift_operator), "\n");
-
-                                std::format_to(std::back_inserter(shift_operator),
-                                               "inline constexpr auto operator << (xmcu::soc::{2}::{3}::{4}::{5}::{6}::{7}::{9}::RWFlag left_a, "
-                                               "xmcu::soc::{2}::{3}::{4}::{5}::{6}::{7}::{8} right_a)\n",
-                                               to_upper(peripheral.name),
-                                               reg.name,
-                                               udd.mcu.vendor,
-                                               udd.cpu.architecture,
-                                               udd.cpu.name,
-                                               udd.mcu.family,
-                                               udd.mcu.rm,
-                                               peripheral.name,
-                                               instance.name,
-                                               reg.name);
-                                std::format_to(std::back_inserter(shift_operator), "{{\n");
-                                std::format_to(std::back_inserter(shift_operator),
-                                               "return static_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}::RWData>(static_cast<std::uint32_t>(left_a) << "
-                                               "(static_cast<std::uint32_t>(right_a) * {7}u));\n",
-                                               udd.mcu.vendor,
-                                               udd.cpu.architecture,
-                                               udd.cpu.name,
-                                               udd.mcu.family,
-                                               udd.mcu.rm,
-                                               peripheral.name,
-                                               reg.name,
-                                               field.width);
-                                std::format_to(std::back_inserter(shift_operator), "}}\n");
-                                std::format_to(std::back_inserter(shift_operator), "#endif\n");
-
-                                hpp_peripheral.operators.push_back(shift_operator);
-                            }
-                        }
-                    }
-                }
-                if (false == rw_fields[2].empty())
-                {
-                    for (const auto& field : rw_fields[2])
-                    {
-                        if (false == field.name.default_.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "// {}\n", field.description);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "struct {}\n", to_upper(field.name.default_));
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register),
-                                           "{}(std::uint32_t value_a): data(static_cast<RWData>((value_a & mask) << offset)){{}}\n\n",
-                                           to_upper(field.name.default_));
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::size_t offset = {}u;\n", field.offset);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::size_t width = {}u;\n", field.width);
-                            std::format_to(
-                                std::back_inserter(hpp_peripheral_register), "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(field.width));
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "operator RWData() const\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return this->data;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "operator std::uint32_t() const\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return static_cast<std::uint32_t>(this->data);\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "private:\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "RWData data;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n");
-
-                            if (false == field.name.macro.empty())
-                            {
-                                std::string macro;
-                                std::format_to(std::back_inserter(macro),
-                                               "#define {} xmcu::soc::{}::{}::{}::{}::{}::{}::{}::{}\n",
-                                               field.name.macro,
-                                               udd.mcu.vendor,
-                                               udd.cpu.architecture,
-                                               udd.cpu.name,
-                                               udd.mcu.family,
-                                               udd.mcu.rm,
-                                               peripheral.name,
-                                               reg.name,
-                                               to_upper(field.name.default_));
-                                hpp_peripheral.macros.push_back(macro);
-                            }
-                        }
-                        else if (true == field.indexed && 1u == rw_fields[2].size()) // indexed value for whole register
-                        {
-                        }
-
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "\n\n");
-                    }
-                }
-
-                if (false == ro_fields[0].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "using enum ROFlag;\n");
-                }
-                if (false == wo_fields[0].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "using enum WOFlag;\n");
-                }
-                if (false == rw_fields[0].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "using enum RWFlag;\n");
-                }
-
-                if (false == ro_fields[0].empty())
-                {
-                    // no = operators for read only data
-                }
-                if (false == ro_fields[1].empty())
-                {
-                    // no = operators for read only data
-                }
-                if (false == wo_fields[2].empty())
-                {
-                    // no = operators for read only data
-                }
-
-                if (false == wo_fields[0].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (WOData data_a)\n", reg.name);
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(data_a);\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (WOFlag flag_a)\n", reg.name);
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(flag_a);\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                    wodata_assigment_operator_generated = true;
-                }
-                if (false == wo_fields[1].empty())
-                {
-                    bool b = false;
-                    for (const auto& field : wo_fields[1])
-                    {
-                        if (false == field.name.default_.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = ({} field_a)\n", reg.name, field.name.default_);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(field_a);\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-                            b = true;
-                        }
-                    }
-
-                    if (false == wodata_assigment_operator_generated && true == b)
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (WOData data_a)\n", reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(data_a);\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                        wodata_assigment_operator_generated = true;
-                    }
-                }
-                if (false == wo_fields[2].empty())
-                {
-                    bool b = false;
-                    for (const auto& field : wo_fields[2])
-                    {
-                        if (false == field.name.default_.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(
-                                std::back_inserter(hpp_peripheral_register), "{}& operator = ({} field_a)\n", reg.name, to_upper(field.name.default_));
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(static_cast<WOData>(field_a));\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-                            b = true;
-                        }
-                    }
-
-                    if (false == wodata_assigment_operator_generated && true == b)
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (WOData data_a)\n", reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(data_a);\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                        wodata_assigment_operator_generated = true;
-                    }
-                }
-
-                if (false == rw_fields[0].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (RWData data_a)\n", reg.name);
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(data_a);\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (RWFlag flag_a)\n", reg.name);
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(flag_a);\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                    rwdata_assigment_operator_generated = true;
-                }
-                if (false == rw_fields[1].empty())
-                {
-                    bool b = false;
-                    for (const auto& field : rw_fields[1])
-                    {
-                        if (false == field.name.default_.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = ({} field_a)\n", reg.name, field.name.default_);
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(field_a);\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-                            b = true;
-                        }
-                    }
-
-                    if (false == rwdata_assigment_operator_generated && true == b)
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (RWData data_a)\n", reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(data_a);\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                        rwdata_assigment_operator_generated = true;
-                    }
-                }
-                if (false == rw_fields[2].empty())
-                {
-                    bool b = false;
-                    for (const auto& field : rw_fields[2])
-                    {
-                        if (false == field.name.default_.empty())
-                        {
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                            std::format_to(
-                                std::back_inserter(hpp_peripheral_register), "{}& operator = ({} field_a)\n", reg.name, to_upper(field.name.default_));
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(static_cast<RWData>(field_a));\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                            std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                            b = true;
-                        }
-                    }
-
-                    if (false == rwdata_assigment_operator_generated && true == b)
-                    {
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (RWData data_a)\n", reg.name);
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = static_cast<Data>(data_a);\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                        std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                        rwdata_assigment_operator_generated = true;
-                    }
-                }
-
-                if (false == wo_fields[0].empty() || false == wo_fields[1].empty() || false == wo_fields[2].empty() || false == rw_fields[0].empty() ||
-                    false == rw_fields[1].empty() || false == rw_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{}& operator = (Data data_a)\n", reg.name);
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "this->data = data_a;\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "return *this;\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "operator Data()\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "return this->data;\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-                }
-
-                if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty() || false == rw_fields[0].empty() ||
-                    false == rw_fields[1].empty() || false == rw_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "operator Data() const\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "{{\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "return this->data;\n");
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "}}\n");
-                }
-
-                if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty() || false == wo_fields[0].empty() ||
-                    false == wo_fields[1].empty() || false == wo_fields[2].empty() || false == rw_fields[0].empty() || false == rw_fields[1].empty() ||
-                    false == rw_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-                }
-
-                if (false == ro_fields[0].empty() || false == ro_fields[1].empty() || false == ro_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "template<typename T> static constexpr bool is_ro_field_v = false;\n");
-                }
-                if (false == wo_fields[0].empty() || false == wo_fields[1].empty() || false == wo_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "template<typename T> static constexpr bool is_wo_field_v = false;\n");
-                }
-                if (false == rw_fields[0].empty() || false == rw_fields[1].empty() || false == rw_fields[2].empty())
-                {
-                    std::format_to(std::back_inserter(hpp_peripheral_register), "template<typename T> static constexpr bool is_rw_field_v = false;\n");
-                }
-
-                std::format_to(std::back_inserter(hpp_peripheral_register), "\n");
-
-                std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::uint32_t read_mask = 0x{:X}u\n;", read_mask);
-                std::format_to(std::back_inserter(hpp_peripheral_register), "static constexpr std::uint32_t write_mask = 0x{:X}u\n;", write_mask);
-
-                std::format_to(std::back_inserter(hpp_peripheral_register), "private:\n");
-                std::format_to(std::back_inserter(hpp_peripheral_register), "Data data;\n");
-                std::format_to(std::back_inserter(hpp_peripheral_register), "}};\n", reg.name);
-
-                hpp_peripheral.registers.emplace_back(hpp_peripheral_register);
+                hpp_peripheral.registers.emplace_back(hpp_register);
             }
 
-            std::format_to(std::back_inserter(hpp_peripheral.end), "}};\n");
-
-            std::format_to(std::back_inserter(hpp_peripheral.end),
-                           "\ntemplate<typename Instance> static [[nodiscard]] constexpr Peripheral* obtain() = delete;\n\n");
-            std::format_to(std::back_inserter(hpp_peripheral.end), "}};\n");
-
+            HPPPeripheral::Instance hpp_instance;
             for (const auto& instance : peripheral.instances)
             {
-                std::string hpp_instance;
-                std::format_to(std::back_inserter(hpp_instance), "#if defined ");
-                for (const auto& variant : instance.variants)
-                {
-                    std::format_to(std::back_inserter(hpp_instance), "{}", variant);
+                hpp_instance.name = instance.name;
+                hpp_instance.variants = instance.variants;
 
-                    if (&variant != &(instance.variants.back()))
+                if (false == instance.pins.empty())
+                {
+                    for (const auto& pin : instance.pins)
                     {
-                        std::format_to(std::back_inserter(hpp_instance), " ||");
+                        hpp_instance.pins.emplace_back(
+                            HPPPeripheral::Instance::Pin { .name = pin.name.default_, .macro = pin.name.macro, .value = pin.value, .variants = pin.variants });
                     }
                 }
-                std::format_to(std::back_inserter(hpp_instance),
-                               "\ntemplate<> [[nodiscard]] constexpr xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::Peripheral* "
-                               "xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::obtain<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::{6}>(){{return "
-                               "reinterpret_cast<xmcu::soc::{0}::{1}::{2}::{3}::{4}::{5}::Peripheral*>({7}u + {8}u);}}\n",
-                               udd.mcu.vendor,
-                               udd.cpu.architecture,
-                               udd.cpu.name,
-                               udd.mcu.family,
-                               udd.mcu.rm,
-                               peripheral.name,
-                               instance.name,
-                               bus.address,
-                               instance.offset);
-                std::format_to(std::back_inserter(hpp_instance), "#endif");
-                hpp_peripheral.instances.push_back(hpp_instance);
+
+                hpp_peripheral.instances.emplace_back(hpp_instance);
             }
 
-            file.peripherals.emplace_back(hpp_peripheral);
+            hpp_peripherals.emplace_back(hpp_peripheral);
         }
     }
 
-    for (const auto& hpp_peripheral : file.peripherals)
+    for (const auto& hpp_peripheral : hpp_peripherals)
     {
-        std::print(p_file, "{}", hpp_peripheral.begin);
+        std::print(p_file, "\n// {}\n", hpp_peripheral.description);
+        std::print(p_file, "struct {} : private xmcu::non_constructible\n", hpp_peripheral.name);
+        std::print(p_file, "{{\n");
+
+        for (const auto& hpp_instance : hpp_peripheral.instances)
+        {
+            if (true == hpp_instance.pins.empty())
+            {
+                std::print(p_file, "#if defined ");
+
+                for (const auto& hpp_variant : hpp_instance.variants)
+                {
+                    std::print(p_file, "{} ", hpp_variant);
+
+                    if (&hpp_variant != &(hpp_instance.variants.back()))
+                    {
+                        std::print(p_file, "|| ");
+                    }
+                }
+
+                std::print(p_file, "\n");
+
+                std::print(p_file, "enum class {} : std::uint32_t;\n", hpp_instance.name);
+                std::print(p_file, "#endif\n");
+            }
+            else
+            {
+                std::print(p_file, "#if defined ");
+
+                for (const auto& hpp_variant : hpp_instance.variants)
+                {
+                    std::print(p_file, "{} ", hpp_variant);
+
+                    if (&hpp_variant != &(hpp_instance.variants.back()))
+                    {
+                        std::print(p_file, "|| ");
+                    }
+                }
+
+                std::print(p_file, "\n");
+
+                std::print(p_file, "enum class {} : std::uint32_t\n", hpp_instance.name);
+                std::print(p_file, "{{\n");
+                for (const auto& hpp_pin : hpp_instance.pins)
+                {
+                    std::print(p_file, "#if defined ");
+
+                    for (const auto& hpp_variant : hpp_pin.variants)
+                    {
+                        std::print(p_file, "{} ", hpp_variant);
+
+                        if (&hpp_variant != &(hpp_pin.variants.back()))
+                        {
+                            std::print(p_file, "|| ");
+                        }
+                    }
+
+                    std::print(p_file, "\n");
+
+                    std::print(p_file, "{} = {}{}\n", hpp_pin.name, hpp_pin.value, &(hpp_pin) != &(hpp_instance.pins.back()) ? "," : "");
+                    std::print(p_file, "#endif\n");
+
+                }
+                std::print(p_file, "}};\n");
+                std::print(p_file, "#endif\n");
+            }
+        }
+
+        std::print(p_file, "\n");
 
         for (const auto& hpp_register : hpp_peripheral.registers)
         {
-            std::print(p_file, "{}", hpp_register);
+            if (false == hpp_register.indexed)
+            {
+                std::print(p_file, "struct {}\n", hpp_register.name);
+                std::print(p_file, "{{\n");
+
+                std::print(p_file, "enum class Data : std::uint32_t;\n");
+
+                if (false == hpp_register.wo.is_empty())
+                {
+                    std::print(p_file, "enum class WOData : std::uint32_t;\n");
+                }
+                if (false == hpp_register.ro.is_empty())
+                {
+                    std::print(p_file, "enum class ROData : std::uint32_t;\n");
+                }
+                if (false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "enum class RWData : std::uint32_t;\n");
+                }
+
+                if (false == hpp_register.wo.is_empty() || false == hpp_register.ro.is_empty() || false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "\n");
+                }
+
+                if (false == hpp_register.wo.flags.empty())
+                {
+                    std::print(p_file, "enum class WOFlag : std::uint32_t\n");
+                    std::print(p_file, "{{\n");
+                    for (const auto& hpp_flag : hpp_register.wo.flags)
+                    {
+                        std::print(p_file,
+                                   "{} = 0x1u << {}u{} // {}\n",
+                                   hpp_flag.name,
+                                   hpp_flag.offset,
+                                   &hpp_flag != &hpp_register.wo.flags.back() ? "," : "",
+                                   hpp_flag.description);
+                    }
+                    std::print(p_file, "}};\n");
+                }
+                if (false == hpp_register.ro.flags.empty())
+                {
+                    std::print(p_file, "enum class ROFlag : std::uint32_t\n");
+                    std::print(p_file, "{{\n");
+                    for (const auto& hpp_enum_field : hpp_register.ro.flags)
+                    {
+                        std::print(p_file,
+                                   "{} = 0x1u << {}u{} // {}\n",
+                                   hpp_enum_field.name,
+                                   hpp_enum_field.offset,
+                                   &hpp_enum_field != &hpp_register.ro.flags.back() ? "," : "",
+                                   hpp_enum_field.description);
+                    }
+
+                    std::print(p_file, "}};\n");
+                }
+                if (false == hpp_register.rw.flags.empty())
+                {
+                    std::print(p_file, "enum class RWFlag : std::uint32_t\n");
+                    std::print(p_file, "{{\n");
+                    for (const auto& hpp_enum_field : hpp_register.rw.flags)
+                    {
+                        std::print(p_file,
+                                   "{} = 0x1u << {}u{} // {}\n",
+                                   hpp_enum_field.name,
+                                   hpp_enum_field.offset,
+                                   &hpp_enum_field != &hpp_register.rw.flags.back() ? "," : "",
+                                   hpp_enum_field.description);
+                    }
+
+                    std::print(p_file, "}};\n");
+                }
+
+                if (false == hpp_register.wo.flags.empty() || false == hpp_register.ro.flags.empty() || false == hpp_register.rw.flags.empty())
+                {
+                    std::print(p_file, "\n");
+                }
+
+                if (false == hpp_register.wo.enums.empty())
+                {
+                    for (const auto& hpp_enum : hpp_register.wo.enums)
+                    {
+                        std::print(p_file, "// {}\n", hpp_enum.description);
+                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_enum.name);
+                        std::print(p_file, "{{\n");
+                        for (const auto& hpp_enum_value : hpp_enum.values)
+                        {
+                            std::print(p_file,
+                                       "{} = {} << {}u{} // {}\n",
+                                       hpp_enum_value.name,
+                                       hpp_enum_value.value,
+                                       hpp_enum.offset,
+                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
+                                       hpp_enum.description);
+                        }
+                        std::print(p_file, "}};\n");
+                    }
+                }
+                if (false == hpp_register.ro.enums.empty())
+                {
+                    for (const auto& hpp_enum : hpp_register.ro.enums)
+                    {
+                        std::print(p_file, "// {}\n", hpp_enum.description);
+                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_enum.name);
+                        std::print(p_file, "{{\n");
+                        for (const auto& hpp_enum_value : hpp_enum.values)
+                        {
+                            std::print(p_file,
+                                       "{} = {} << {}u{} // {}\n",
+                                       hpp_enum_value.name,
+                                       hpp_enum_value.value,
+                                       hpp_enum.offset,
+                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
+                                       hpp_enum.description);
+                        }
+
+                        std::print(p_file, "}};\n");
+                    }
+                }
+                if (false == hpp_register.rw.enums.empty())
+                {
+                    for (const auto& hpp_enum : hpp_register.rw.enums)
+                    {
+                        std::print(p_file, "// {}\n", hpp_enum.description);
+                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_enum.name);
+                        std::print(p_file, "{{\n");
+                        for (const auto& hpp_enum_value : hpp_enum.values)
+                        {
+                            std::print(p_file,
+                                       "{} = {} << {}u{} // {}\n",
+                                       hpp_enum_value.name,
+                                       hpp_enum_value.value,
+                                       hpp_enum.offset,
+                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
+                                       hpp_enum.description);
+                        }
+
+                        std::print(p_file, "}};\n");
+                    }
+                }
+
+                if (false == hpp_register.wo.enums.empty() || false == hpp_register.ro.enums.empty() || false == hpp_register.rw.enums.empty())
+                {
+                    std::print(p_file, "\n");
+                }
+
+                if (false == hpp_register.wo.ranges.empty())
+                {
+                    for (const auto& hpp_range : hpp_register.wo.ranges)
+                    {
+                        std::print(p_file, "// {}\n", hpp_range.description);
+                        std::print(p_file, "struct {}\n", hpp_range.name);
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "{}(std::uint32_t value_a) : data(static_cast<WOData>((value_a & mask) << offset)){{}}", hpp_range.name);
+                        std::print(p_file, "static constexpr std::size_t offset = {}u;\n", hpp_range.offset);
+                        std::print(p_file, "static constexpr std::size_t width = {}u;\n", hpp_range.width);
+                        std::print(p_file, "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(hpp_range.width));
+                        std::print(p_file, "\n");
+                        std::print(p_file, "operator WOData() const\n");
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "return this->data;\n");
+                        std::print(p_file, "}}\n");
+                        std::print(p_file, "operator std::uint32_t() const\n");
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
+                        std::print(p_file, "}}\n");
+                        std::print(p_file, "private:\n");
+                        std::print(p_file, "WOData data;\n");
+                        std::print(p_file, "}};\n");
+                    }
+                }
+                if (false == hpp_register.ro.ranges.empty())
+                {
+                    for (const auto& hpp_range : hpp_register.ro.ranges)
+                    {
+                        std::print(p_file, "// {}\n", hpp_range.description);
+                        std::print(p_file, "struct {}\n", hpp_range.name);
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "static constexpr std::size_t offset = {}u;\n", hpp_range.offset);
+                        std::print(p_file, "static constexpr std::size_t width = {}u;\n", hpp_range.width);
+                        std::print(p_file, "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(hpp_range.width));
+                        std::print(p_file, "\n");
+                        std::print(p_file, "operator ROData() const\n");
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "return this->data;\n");
+                        std::print(p_file, "}}\n");
+                        std::print(p_file, "operator std::uint32_t() const\n");
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
+                        std::print(p_file, "}}\n");
+
+                        std::print(p_file, "private:\n");
+                        std::print(p_file, "ROData data;\n");
+                        std::print(p_file, "}};\n");
+                    }
+                }
+                if (false == hpp_register.rw.ranges.empty())
+                {
+                    for (const auto& hpp_range : hpp_register.rw.ranges)
+                    {
+                        std::print(p_file, "// {}\n", hpp_range.description);
+                        std::print(p_file, "struct {}\n", hpp_range.name);
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "{}(std::uint32_t value_a) : data(static_cast<RWData>((value_a & mask) << offset)){{}}", hpp_range.name);
+                        std::print(p_file, "static constexpr std::size_t offset = {}u;\n", hpp_range.offset);
+                        std::print(p_file, "static constexpr std::size_t width = {}u;\n", hpp_range.width);
+                        std::print(p_file, "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(hpp_range.width));
+                        std::print(p_file, "\n");
+                        std::print(p_file, "operator RWData() const\n");
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "return this->data;\n");
+                        std::print(p_file, "}}\n");
+                        std::print(p_file, "operator std::uint32_t() const\n");
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
+                        std::print(p_file, "}}\n");
+                        std::print(p_file, "private:\n");
+                        std::print(p_file, "RWData data;\n");
+                        std::print(p_file, "}};\n");
+                    }
+                }
+
+                if (false == hpp_register.wo.ranges.empty() || false == hpp_register.ro.ranges.empty() || false == hpp_register.rw.ranges.empty())
+                {
+                    std::print(p_file, "\n");
+                }
+
+                if (false == hpp_register.wo.is_empty())
+                {
+                    std::print(p_file, "{}& operator = (WOData data_a)\n", hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file, "this->data = static_cast<Data>(data_a);\n");
+                    std::print(p_file, "return *this;\n");
+                    std::print(p_file, "}}\n");
+
+                    if (false == hpp_register.wo.flags.empty())
+                    {
+                        std::print(p_file, "{}& operator = (WOFlag flag_a)\n", hpp_register.name);
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "this->data = static_cast<Data>(flag_a);\n");
+                        std::print(p_file, "return *this;\n");
+                        std::print(p_file, "}}\n");
+                    }
+                    if (false == hpp_register.wo.enums.empty())
+                    {
+                        for (const auto& hpp_enum : hpp_register.wo.enums)
+                        {
+                            std::print(p_file, "{}& operator = ({} range_a)\n", hpp_register.name, hpp_enum.name);
+                            std::print(p_file, "{{\n");
+                            std::print(p_file, "this->data = static_cast<Data>(static_cast<WOData>(range_a));\n");
+                            std::print(p_file, "return *this;\n");
+                            std::print(p_file, "}}\n");
+                            std::print(p_file, "\n");
+                        }
+                    }
+                    if (false == hpp_register.wo.ranges.empty())
+                    {
+                        for (const auto& hpp_range : hpp_register.wo.ranges)
+                        {
+                            std::print(p_file, "{}& operator = ({} range_a)\n", hpp_register.name, hpp_range.name);
+                            std::print(p_file, "{{\n");
+                            std::print(p_file, "this->data = static_cast<Data>(static_cast<WOData>(range_a));\n");
+                            std::print(p_file, "return *this;\n");
+                            std::print(p_file, "}}\n");
+                            std::print(p_file, "\n");
+                        }
+                    }
+                }
+                if (false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "{}& operator = (RWData data_a)\n", hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file, "this->data = static_cast<Data>(data_a);\n");
+                    std::print(p_file, "return *this;\n");
+                    std::print(p_file, "}}\n");
+
+                    if (false == hpp_register.rw.flags.empty())
+                    {
+                        std::print(p_file, "{}& operator = (RWFlag flag_a)\n", hpp_register.name);
+                        std::print(p_file, "{{\n");
+                        std::print(p_file, "this->data = static_cast<Data>(flag_a);\n");
+                        std::print(p_file, "return *this;\n");
+                        std::print(p_file, "}}\n");
+                    }
+                    if (false == hpp_register.rw.enums.empty())
+                    {
+                        for (const auto& hpp_enum : hpp_register.rw.enums)
+                        {
+                            std::print(p_file, "{}& operator = ({} range_a)\n", hpp_register.name, hpp_enum.name);
+                            std::print(p_file, "{{\n");
+                            std::print(p_file, "this->data = static_cast<Data>(static_cast<RWData>(range_a));\n");
+                            std::print(p_file, "return *this;\n");
+                            std::print(p_file, "}}\n");
+                            std::print(p_file, "\n");
+                        }
+                    }
+                    if (false == hpp_register.rw.ranges.empty())
+                    {
+                        for (const auto& hpp_range : hpp_register.rw.ranges)
+                        {
+                            std::print(p_file, "{}& operator = ({} range_a)\n", hpp_register.name, hpp_range.name);
+                            std::print(p_file, "{{\n");
+                            std::print(p_file, "this->data = static_cast<Data>(static_cast<RWData>(range_a));\n");
+                            std::print(p_file, "return *this;\n");
+                            std::print(p_file, "}}\n");
+                            std::print(p_file, "\n");
+                        }
+                    }
+                }
+
+                if (false == hpp_register.wo.is_empty() || false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "\n");
+                }
+
+                if (false == hpp_register.wo.flags.empty())
+                {
+                    std::print(p_file, "using enum WOFlag;\n");
+                }
+                if (false == hpp_register.ro.flags.empty())
+                {
+                    std::print(p_file, "using enum ROFlag;\n");
+                }
+                if (false == hpp_register.rw.flags.empty())
+                {
+                    std::print(p_file, "using enum RWFlag;\n");
+                }
+
+                if (false == hpp_register.wo.flags.empty() || false == hpp_register.ro.flags.empty() || false == hpp_register.rw.flags.empty())
+                {
+                    std::print(p_file, "\n");
+                }
+
+                if (false == hpp_register.wo.is_empty())
+                {
+                    std::print(p_file, "template<typename T> static constexpr bool is_wo_field_v = false;\n");
+                }
+                if (false == hpp_register.ro.is_empty())
+                {
+                    std::print(p_file, "template<typename T> static constexpr bool is_ro_field_v = false;\n");
+                }
+                if (false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;\n");
+                }
+
+                std::print(p_file, "private:\n");
+                std::print(p_file, "Data data;\n");
+                std::print(p_file, "}};\n");
+            }
+            else
+            {
+                if (false == hpp_register.wo.enums.empty())
+                {
+                    for (const auto& hpp_enum : hpp_register.wo.enums)
+                    {
+                        std::print(p_file, "// {}\n", hpp_register.description);
+                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_register.name);
+                        std::print(p_file, "{{\n");
+                        for (const auto& hpp_enum_value : hpp_enum.values)
+                        {
+                            std::print(p_file,
+                                       "{} = {}{} // {}\n",
+                                       hpp_enum_value.name,
+                                       hpp_enum_value.value,
+                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
+                                       hpp_enum_value.description);
+                        }
+                        std::print(p_file, "}};\n");
+                    }
+                }
+                if (false == hpp_register.ro.enums.empty())
+                {
+                    for (const auto& hpp_enum : hpp_register.ro.enums)
+                    {
+                        std::print(p_file, "// {}\n", hpp_register.description);
+                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_register.name);
+                        std::print(p_file, "{{\n");
+                        for (const auto& hpp_enum_value : hpp_enum.values)
+                        {
+                            std::print(p_file,
+                                       "{} = {}{} // {}\n",
+                                       hpp_enum_value.name,
+                                       hpp_enum_value.value,
+                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
+                                       hpp_enum_value.description);
+                        }
+
+                        std::print(p_file, "}};\n");
+                    }
+                }
+                if (false == hpp_register.rw.enums.empty())
+                {
+                    for (const auto& hpp_enum : hpp_register.rw.enums)
+                    {
+                        std::print(p_file, "// {}\n", hpp_register.description);
+                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_register.name);
+                        std::print(p_file, "{{\n");
+                        for (const auto& hpp_enum_value : hpp_enum.values)
+                        {
+                            std::print(p_file,
+                                       "{} = {}{} // {}\n",
+                                       hpp_enum_value.name,
+                                       hpp_enum_value.value,
+                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
+                                       hpp_enum_value.description);
+                        }
+
+                        std::print(p_file, "}};\n");
+                    }
+                }
+            }
         }
 
-        std::print(p_file, "{}", hpp_peripheral.end);
-    }
-
-    std::print(p_file, "}}\n\n");
-
-    for (const auto& hpp_peripheral : file.peripherals)
-    {
-        for (const auto& hpp_instance : hpp_peripheral.instances)
-        {
-            std::print(p_file, "{}", hpp_instance);
-        }
         std::print(p_file, "\n");
-        for (const auto& hpp_operator : hpp_peripheral.operators)
+        std::print(p_file, "struct Peripheral\n");
+        std::print(p_file, "{{\n");
+        for (const auto& hpp_register : hpp_peripheral.registers)
         {
-            std::print(p_file, "{}", hpp_operator);
+            if (false == hpp_register.indexed)
+            {
+                std::print(p_file, "{} {}; // {}\n", hpp_register.name, to_lower(hpp_register.name), hpp_register.description);
+            }
+            else
+            {
+            }
         }
+        std::print(p_file, "}};\n");
+        std::print(p_file, "\n");
+        std::print(p_file, "}};\n");
+    }
 
-        for (const auto& hpp_macro : hpp_peripheral.macros)
+    std::print(p_file, "\n}}\n\n");
+
+    for (const auto& hpp_peripheral : hpp_peripherals)
+    {
+        for (const auto& hpp_register : hpp_peripheral.registers)
         {
-            std::print(p_file, "{}", hpp_macro);
+            if (false == hpp_register.indexed)
+            {
+                std::print(p_file, "\n");
+                std::print(p_file, "// {}::{} operators\n", hpp_peripheral.name, hpp_register.name);
+
+                if (false == hpp_register.wo.is_empty())
+                {
+                    std::print(p_file, "template<typename Field>\n");
+                    std::print(p_file,
+                               "concept {0}_{1}_WOField = {2}::{0}::{1}::is_wo_field_v<Field>;\n",
+                               hpp_peripheral.name,
+                               hpp_register.name,
+                               peripherial_namespace);
+                }
+                if (false == hpp_register.ro.is_empty())
+                {
+                    std::print(p_file, "template<typename Field>\n");
+                    std::print(p_file,
+                               "concept {0}_{1}_ROField = {2}::{0}::{1}::is_ro_field_v<Field>;\n",
+                               hpp_peripheral.name,
+                               hpp_register.name,
+                               peripherial_namespace);
+                }
+                if (false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "template<typename Field>\n");
+                    std::print(p_file,
+                               "concept {0}_{1}_RWField = {2}::{0}::{1}::is_rw_field_v<Field>;\n",
+                               hpp_peripheral.name,
+                               hpp_register.name,
+                               peripherial_namespace);
+                }
+
+                if (false == hpp_register.wo.is_empty())
+                {
+                    std::print(p_file,
+                               "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::WOData> = true;\n",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                }
+                if (false == hpp_register.ro.is_empty())
+                {
+                    std::print(p_file,
+                               "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::ROData> = true;\n",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                }
+                if (false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file,
+                               "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::RWData> = true;\n",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                }
+
+                if (false == hpp_register.wo.flags.empty())
+                {
+                    std::print(p_file,
+                               "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::WOFlag> = true;\n",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                }
+                if (false == hpp_register.ro.flags.empty())
+                {
+                    std::print(p_file,
+                               "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::ROFlag> = true;\n",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                }
+                if (false == hpp_register.rw.flags.empty())
+                {
+                    std::print(p_file,
+                               "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::RWFlag> = true;\n",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                }
+
+                if (false == hpp_register.wo.enums.empty())
+                {
+                    for (const auto& http_enum : hpp_register.wo.enums)
+                    {
+                        std::print(p_file,
+                                   "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::{3}> = true;\n",
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   http_enum.name);
+                    }
+                }
+                if (false == hpp_register.ro.enums.empty())
+                {
+                    for (const auto& http_enum : hpp_register.ro.enums)
+                    {
+                        std::print(p_file,
+                                   "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   http_enum.name);
+                    }
+                }
+                if (false == hpp_register.rw.enums.empty())
+                {
+                    for (const auto& http_enum : hpp_register.rw.enums)
+                    {
+                        std::print(p_file,
+                                   "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   http_enum.name);
+                    }
+                }
+
+                if (false == hpp_register.wo.ranges.empty())
+                {
+                    for (const auto& hpp_range : hpp_register.wo.ranges)
+                    {
+                        std::print(p_file,
+                                   "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::{3}> = true;\n",
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_range.name);
+                    }
+                }
+                if (false == hpp_register.ro.ranges.empty())
+                {
+                    for (const auto& hpp_range : hpp_register.ro.ranges)
+                    {
+                        std::print(p_file,
+                                   "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_range.name);
+                    }
+                }
+                if (false == hpp_register.rw.ranges.empty())
+                {
+                    for (const auto& hpp_range : hpp_register.rw.ranges)
+                    {
+                        std::print(p_file,
+                                   "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::{3}> = true;\n",
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_range.name);
+                    }
+                }
+
+                if (false == hpp_register.wo.is_empty() || false == hpp_register.ro.is_empty() || false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "\n");
+                }
+
+                if (false == hpp_register.wo.is_empty())
+                {
+                    std::print(p_file,
+                               "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::WOData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+
+                    std::print(p_file,
+                               "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::WOData>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                }
+                if (false == hpp_register.ro.is_empty())
+                {
+                    std::print(p_file,
+                               "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::ROData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+
+                    std::print(p_file,
+                               "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::RWData>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                }
+                if (false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file,
+                               "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::RWData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+
+                    std::print(p_file,
+                               "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::RWData>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                }
+            }
         }
     }
+
     fclose(p_file);
 
     if (false == format_file_name.empty())

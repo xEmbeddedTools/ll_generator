@@ -117,12 +117,12 @@ struct UniversalDeviceDescriptor
                     struct Name
                     {
                         std::string_view default_;
-                        std::string_view alternate;
+                        std::string_view macro;
 
                         Name() = default;
                         Name(const xjson::Document::Object& node_a)
                             : default_(node_a.get<xjson::Document::Value>("default"))
-                            , alternate(node_a.get<xjson::Document::Value>("alternate"))
+                            , macro(node_a.get<xjson::Document::Value>("macro"))
                         {
                         }
                     };
