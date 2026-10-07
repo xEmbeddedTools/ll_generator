@@ -42,42 +42,6 @@ protected:
     non_constructible& operator=(non_constructible&&) = delete;
 };)";
 
-constexpr std::string_view reg = R"(template<typename Flags>
-    requires std::is_enum<Flags>::value
-struct Register
-{
-public:
-    enum class Data : std::uint32_t;
-
-    Register operator=(Flags flag_a)
-    {
-        this->value = static_cast<decltype(this->value)>(flag_a);
-        return *this;
-    }
-    Register operator=(Data data_a)
-    {
-        this->value = static_cast<decltype(this->value)>(data_a);
-        return *this;
-    }
-
-    operator Data() const
-    {
-        return static_cast<Data>(this->value);
-    }
-    operator Data&()
-    {
-        return static_cast<Data>(this->value);
-    }
-    operator volatile Data*()
-    {
-        return reinterpret_cast<volatile Data*>(&(this->value));
-    }
-
-private:
-    std::uint32_t value = 0x0u;
-};
-)";
-
 const std::string_view peripheral_begin = R"(    struct Peripheral
     {
 )";

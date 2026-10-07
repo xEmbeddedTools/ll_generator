@@ -505,6 +505,7 @@ int main(int argc, char* argv[])
                 std::string_view description;
                 std::string_view width;
                 std::string_view offset;
+                bool indexed = false;
 
                 std::vector<Value> values;
             };
@@ -515,6 +516,7 @@ int main(int argc, char* argv[])
                 std::string_view description;
                 std::string_view offset;
                 std::string_view width;
+                bool indexed = false;
             };
 
             struct
@@ -589,7 +591,7 @@ int main(int argc, char* argv[])
     std::print(p_file, "// std\n");
     std::print(p_file, "#include <cstdint>\n");
     std::print(p_file, "#include <type_traits>\n\n");
-    std::print(p_file, "namespace xmcu {{\n");
+    std::print(p_file, "namespace {} {{\n", peripherial_namespace);
     std::print(p_file, "{}\n", r::non_constructible_class);
     std::print(p_file, "}}\n\n");
     std::print(p_file, "namespace {} {{\n", peripherial_namespace);
@@ -746,7 +748,7 @@ int main(int argc, char* argv[])
     for (const auto& hpp_peripheral : hpp_peripherals)
     {
         std::print(p_file, "\n// {}\n", hpp_peripheral.description);
-        std::print(p_file, "struct {} : private xmcu::non_constructible\n", hpp_peripheral.name);
+        std::print(p_file, "struct {} : private non_constructible\n", hpp_peripheral.name);
         std::print(p_file, "{{\n");
 
         for (const auto& hpp_instance : hpp_peripheral.instances)
@@ -1231,8 +1233,80 @@ int main(int argc, char* argv[])
         }
 
         std::print(p_file, "\n");
+        std::uint32_t indexed_registers = 0u;
+        for (const auto& hpp_register : hpp_peripheral.registers)
+        {
+            if (true == hpp_register.indexed)
+            {
+                indexed_registers++;
+            }
+        }
+        if (indexed_registers == hpp_peripheral.registers.size())
+        {
+            std::print(p_file, "template<typename Pin>\n");
+            std::print(p_file, "requires std::is_enum<Pin>::value\n");
+            std::print(p_file, "struct Peripheral;");
+            std::print(p_file, "\n");
+            std::print(p_file, "template<typename Pin>\n");
+            std::print(p_file, "struct Instance\n");
+            std::print(p_file, "{{\n");
+            for (const auto& hpp_register : hpp_peripheral.registers)
+            {
+                std::print(p_file, "[[no_unique_address]] struct\n");
+                std::print(p_file, "{{\n");
+                if (false == hpp_register.wo.flags.empty())
+                {
+                }
+
+                if (false == hpp_register.wo.enums.empty())
+                {
+                }
+
+                if (false == hpp_register.rw.enums.empty())
+                {
+                    for (const auto& rw_enum : hpp_register.rw.enums)
+                    {
+                        std::print(p_file, "auto& operator = ({} enum_a)\n", hpp_register.name);
+                        std::print(p_file, "{{\n");
+                        std::print(p_file,
+                                   "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{}>(this));\n",
+                                   to_lower(hpp_register.name));
+                        std::print(p_file, "return *this;\n");
+                        std::print(p_file, "}}\n");
+                    }
+                }
+
+                std::print(p_file, "}}{};\n\n", to_lower(hpp_register.name));
+            }
+
+            std::print(p_file, "private:\n");
+            std::print(p_file, "Instance(Peripheral<Pin>* p_peripheral_a, std::size_t index_a)\n");
+            std::print(p_file, ": p_peripheral(p_peripheral_a)\n");
+            std::print(p_file, ", index(index_a)\n");
+            std::print(p_file, "{{\n");
+            std::print(p_file, "}}\n");
+            std::print(p_file, "\n");
+
+            std::print(p_file, "template<auto MemberPtr, typename Child> static uintptr_t get_parent_address(const Child* child_ptr_a)\n");
+            std::print(p_file, "{{\n");
+            std::print(p_file, "const std::size_t offset = reinterpret_cast<std::size_t>(&(reinterpret_cast<Instance*>(0)->*MemberPtr));\n");
+            std::print(p_file, "return reinterpret_cast<uintptr_t>(child_ptr_a) - offset;\n");
+            std::print(p_file, "\n");
+            std::print(p_file, "}}\n");
+
+            std::print(p_file, "\n");
+            std::print(p_file, "Peripheral<Pin>* p_peripheral = nullptr;\n");
+            std::print(p_file, "std::size_t index = 0u;\n");
+            std::print(p_file, "\n");
+            std::print(p_file, "friend Peripheral<Pin>;\n");
+            std::print(p_file, "}};\n");
+            std::print(p_file, "\n");
+            std::print(p_file, "template<typename Pin>\n");
+            std::print(p_file, "requires std::is_enum<Pin>::value\n");
+        }
         std::print(p_file, "struct Peripheral\n");
         std::print(p_file, "{{\n");
+
         for (const auto& hpp_register : hpp_peripheral.registers)
         {
             if (false == hpp_register.indexed)
@@ -1247,6 +1321,19 @@ int main(int argc, char* argv[])
                 std::print(p_file, "\n");
             }
         }
+
+        if (indexed_registers == hpp_peripheral.registers.size())
+        {
+            std::print(p_file, "Instance<Pin> operator[](Pin pin_a)\n");
+            std::print(p_file, "{{\n");
+            std::print(p_file, "return Instance<Pin>{{this, static_cast<std::size_t>(pin_a)}};\n");
+            std::print(p_file, "}}\n");
+            std::print(p_file, "const Instance<Pin> operator[](Pin pin_a) const\n");
+            std::print(p_file, "{{\n");
+            std::print(p_file, "return Instance<Pin>{{this, static_cast<std::size_t>(pin_a)}};\n");
+            std::print(p_file, "}}\n");
+        }
+
         std::print(p_file, "}};\n");
         std::print(p_file, "\n");
         std::print(p_file, "}};\n");
