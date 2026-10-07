@@ -1271,6 +1271,7 @@ int main(int argc, char* argv[])
                         std::print(p_file,
                                    "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{}>(this));\n",
                                    to_lower(hpp_register.name));
+                        std::print(p_file, "// {}\n", get_hex_bitmask(rw_enum.width));
                         std::print(p_file, "return *this;\n");
                         std::print(p_file, "}}\n");
                     }
