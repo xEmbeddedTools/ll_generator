@@ -1273,7 +1273,7 @@ int main(int argc, char* argv[])
                                    "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{}>(this));\n",
                                    to_lower(hpp_register.name));
                         std::print(p_file,
-                                   "volatile typename gpio::Peripheral<Pin>::{}::Data* p_r = p_this->p_peripheral->{};\n",
+                                   "volatile typename gpio::Peripheral<Pin>::{}::Data* p_r = p_this->p_peripheral->{}.get_ptr();\n",
                                    hpp_register.name,
                                    to_lower(hpp_register.name));
                         std::print(p_file,
@@ -1351,12 +1351,13 @@ int main(int argc, char* argv[])
                 std::print(p_file, "{{\n");
                 std::print(p_file, "return this->data;\n");
                 std::print(p_file, "}}\n");
-                std::print(p_file, "operator volatile Data*()\n");
+                std::print(p_file, "\n");
+                std::print(p_file, "private:\n");
+                std::print(p_file, "volatile Data* get_ptr()\n");
                 std::print(p_file, "{{\n");
                 std::print(p_file, "return &(this->data);\n");
                 std::print(p_file, "}}\n");
                 std::print(p_file, "\n");
-                std::print(p_file, "private:\n");
                 std::print(p_file, "volatile Data data;\n");
                 std::print(p_file, "\n");
                 std::print(p_file, "friend Instance<Pin>;\n");
