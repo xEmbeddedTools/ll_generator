@@ -1277,11 +1277,29 @@ int main(int argc, char* argv[])
                                    hpp_register.name,
                                    to_lower(hpp_register.name));
                         std::print(p_file,
-                                   "bit::flag::set(reinterpret_cast<volatile std::uint32_t*>(p_r), {} << p_this->index, static_cast<std::uint32_t>(enum_a) << "
-                                   "(p_this->index * {}u));\n",
+                                   "bit::flag::set(reinterpret_cast<volatile std::uint32_t*>(p_r), {0} << (p_this->index * {1}u), "
+                                   "static_cast<std::uint32_t>(enum_a) << "
+                                   "(p_this->index * {1}u));\n",
                                    get_hex_bitmask(rw_enum.width),
                                    rw_enum.width);
                         std::print(p_file, "return *this;\n");
+                        std::print(p_file, "}}\n");
+
+                        std::print(p_file, "operator {}() const\n", hpp_register.name);
+                        std::print(p_file, "{{\n");
+                        std::print(p_file,
+                                   "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{}>(this));\n",
+                                   to_lower(hpp_register.name));
+                        std::print(p_file,
+                                   "volatile typename gpio::Peripheral<Pin>::{}::Data* p_r = p_this->p_peripheral->{};\n",
+                                   hpp_register.name,
+                                   to_lower(hpp_register.name));
+                        std::print(p_file,
+                                   "return static_cast<gpio::{}>((static_cast<std::uint32_t>(*p_r) >> (p_this->index * {}u)) & {}u);",
+                                   hpp_register.name,
+                                   rw_enum.width,
+                                   get_hex_bitmask(rw_enum.width));
+
                         std::print(p_file, "}}\n");
                     }
                 }
@@ -1340,6 +1358,8 @@ int main(int argc, char* argv[])
                 std::print(p_file, "\n");
                 std::print(p_file, "private:\n");
                 std::print(p_file, "volatile Data data;\n");
+                std::print(p_file, "\n");
+                std::print(p_file, "friend Instance<Pin>;\n");
                 std::print(p_file, "}}{}; // {}\n", to_lower(hpp_register.name), hpp_register.description);
                 std::print(p_file, "\n");
             }
