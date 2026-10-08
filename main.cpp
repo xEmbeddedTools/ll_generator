@@ -593,6 +593,7 @@ int main(int argc, char* argv[])
     std::print(p_file, "#include <type_traits>\n\n");
     std::print(p_file, "namespace {} {{\n", peripherial_namespace);
     std::print(p_file, "{}\n", r::non_constructible_class);
+    std::print(p_file, "{}\n", r::bit_functions);
     std::print(p_file, "}}\n\n");
     std::print(p_file, "namespace {} {{\n", peripherial_namespace);
 
@@ -1271,7 +1272,15 @@ int main(int argc, char* argv[])
                         std::print(p_file,
                                    "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{}>(this));\n",
                                    to_lower(hpp_register.name));
-                        std::print(p_file, "// {}\n", get_hex_bitmask(rw_enum.width));
+                        std::print(p_file,
+                                   "volatile typename gpio::Peripheral<Pin>::{}::Data* p_r = p_this->p_peripheral->{};\n",
+                                   hpp_register.name,
+                                   to_lower(hpp_register.name));
+                        std::print(p_file,
+                                   "bit::flag::set(reinterpret_cast<volatile std::uint32_t*>(p_r), {} << p_this->index, static_cast<std::uint32_t>(enum_a) << "
+                                   "(p_this->index * {}u));\n",
+                                   get_hex_bitmask(rw_enum.width),
+                                   rw_enum.width);
                         std::print(p_file, "return *this;\n");
                         std::print(p_file, "}}\n");
                     }
@@ -1316,8 +1325,21 @@ int main(int argc, char* argv[])
             }
             else
             {
-                std::print(p_file, "struct\n");
+                std::print(p_file, "struct {}\n", hpp_register.name);
                 std::print(p_file, "{{\n");
+                std::print(p_file, "enum class Data : std::uint32_t;\n");
+                std::print(p_file, "\n");
+                std::print(p_file, "operator Data() const\n");
+                std::print(p_file, "{{\n");
+                std::print(p_file, "return this->data;\n");
+                std::print(p_file, "}}\n");
+                std::print(p_file, "operator volatile Data*()\n");
+                std::print(p_file, "{{\n");
+                std::print(p_file, "return &(this->data);\n");
+                std::print(p_file, "}}\n");
+                std::print(p_file, "\n");
+                std::print(p_file, "private:\n");
+                std::print(p_file, "volatile Data data;\n");
                 std::print(p_file, "}}{}; // {}\n", to_lower(hpp_register.name), hpp_register.description);
                 std::print(p_file, "\n");
             }
