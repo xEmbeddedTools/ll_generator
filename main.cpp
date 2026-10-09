@@ -1827,6 +1827,59 @@ int main(int argc, char* argv[])
                     std::print(p_file, "}}\n");
                 }
 
+                if (false == hpp_register.wo.is_empty() && false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file,
+                               "template<{0}_{1}_RWField Left, {0}_{1}_WOField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::WOData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                    std::print(p_file,
+                               "template<{0}_{1}_WOField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::WOData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                }
+
+                if (false == hpp_register.ro.is_empty() && false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "// WO | RW mixed operators\n");
+                    std::print(p_file,
+                               "template<{0}_{1}_RWField Left, {0}_{1}_ROField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::ROData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                    std::print(p_file,
+                               "template<{0}_{1}_ROField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file,
+                               "return static_cast<{}::{}::{}::ROData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               peripherial_namespace,
+                               hpp_peripheral.name,
+                               hpp_register.name);
+                    std::print(p_file, "}}\n");
+                }
+
                 if (false == hpp_register.wo.is_empty() || false == hpp_register.ro.is_empty() || false == hpp_register.rw.is_empty())
                 {
                     std::print(p_file, "\n");
