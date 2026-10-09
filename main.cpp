@@ -1962,8 +1962,6 @@ int main(int argc, char* argv[])
                                    hpp_instance.name,
                                    hpp_register.name);
 
-                        std::print(p_file, "#endif\n");
-
                         std::print(p_file,
                                    "template<{0}_{1}_WOField_{2} Left, {0}_{1}_WOField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
                                    "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::WOData>(static_cast<std::uint32_t>(left_a) | "
@@ -1980,6 +1978,8 @@ int main(int argc, char* argv[])
                                    hpp_register.name,
                                    hpp_instance.name,
                                    peripherial_namespace);
+
+                        std::print(p_file, "#endif\n");
                     }
                 }
                 if (false == hpp_register.ro.is_empty())
@@ -2007,9 +2007,6 @@ int main(int argc, char* argv[])
                                    hpp_peripheral.name,
                                    hpp_instance.name,
                                    hpp_register.name);
-
-                        std::print(p_file, "#endif\n");
-
                         std::print(p_file,
                                    "template<{0}_{1}_ROField_{2} Left, {0}_{1}_ROField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
                                    "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::ROData>(static_cast<std::uint32_t>(left_a) | "
@@ -2018,6 +2015,8 @@ int main(int argc, char* argv[])
                                    hpp_register.name,
                                    hpp_instance.name,
                                    peripherial_namespace);
+
+                        std::print(p_file, "#endif\n");
                     }
                 }
 
@@ -2054,8 +2053,6 @@ int main(int argc, char* argv[])
                                    hpp_instance.name,
                                    hpp_register.name);
 
-                        std::print(p_file, "#endif\n");
-
                         std::print(p_file,
                                    "template<{0}_{1}_RWField_{2} Left, {0}_{1}_RWField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
                                    "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::RWData>(static_cast<std::uint32_t>(left_a) | "
@@ -2083,6 +2080,8 @@ int main(int argc, char* argv[])
                                    peripherial_namespace,
                                    // TODO: hardcode
                                    hpp_register.rw.enums[0].width);
+
+                        std::print(p_file, "#endif\n");
                     }
                 }
             }
