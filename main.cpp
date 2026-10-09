@@ -1393,6 +1393,11 @@ int main(int argc, char* argv[])
                 }
                 if (false == hpp_register.rw.is_empty())
                 {
+                    std::print(p_file, "constexpr {} operator = (RWData data_a)\n", hpp_register.name);
+                    std::print(p_file, "{{\n");
+                    std::print(p_file, "this->data = static_cast<Data>(data_a);\n");
+                    std::print(p_file, "return *this;\n");
+                    std::print(p_file, "}}\n");
                     std::print(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;\n");
                 }
 
@@ -1894,17 +1899,135 @@ int main(int argc, char* argv[])
             }
             else // indexed
             {
+                if (false == hpp_register.wo.is_empty())
+                {
+                    for (const auto& hpp_instance : hpp_peripheral.instances)
+                    {
+                        std::print(p_file, "#if defined ");
+
+                        for (const auto& variant : hpp_instance.variants)
+                        {
+                            std::print(p_file, "{} {}", variant, &variant != &(hpp_instance.variants.back()) ? "||" : "\n");
+                        }
+
+                        std::print(p_file, "template<typename Field>\n");
+                        std::print(p_file,
+                                   "concept {0}_{1}_WOField_{3} = {2}::{0}::Peripheral<{2}::{0}::{3}>::{1}::is_wo_field_v<Field>;\n",
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   peripherial_namespace,
+                                   hpp_instance.name);
+                        std::print(p_file,
+                                   "template<> template<> constexpr bool "
+                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_wo_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::WOData> = true;\n",
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_instance.name,
+                                   hpp_register.name);
+
+                        std::print(p_file, "#endif\n");
+
+                        std::print(p_file,
+                                   "template<{0}_{1}_WOField_{2} Left, {0}_{1}_WOField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
+                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::WOData>(static_cast<std::uint32_t>(left_a) | "
+                                   "static_cast<std::uint32_t>(right_a));}}\n",
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_instance.name,
+                                   peripherial_namespace);
+
+                        std::print(p_file,
+                                   "constexpr inline {3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::WOData operator << ({3}::{0}::{1} left_a, {3}::{0}::{2} "
+                                   "right_a){{return {{}};\n}}\n",
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_instance.name,
+                                   peripherial_namespace);
+                    }
+                }
+                if (false == hpp_register.ro.is_empty())
+                {
+                    for (const auto& hpp_instance : hpp_peripheral.instances)
+                    {
+                        std::print(p_file, "#if defined ");
+
+                        for (const auto& variant : hpp_instance.variants)
+                        {
+                            std::print(p_file, "{} {}", variant, &variant != &(hpp_instance.variants.back()) ? "||" : "\n");
+                        }
+
+                        std::print(p_file, "template<typename Field>\n");
+                        std::print(p_file,
+                                   "concept {0}_{1}_ROField_{3} = {2}::{0}::Peripheral<{2}::{0}::{3}>::{1}::is_ro_field_v<Field>;\n",
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   peripherial_namespace,
+                                   hpp_instance.name);
+                        std::print(p_file,
+                                   "template<> template<> constexpr bool "
+                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_ro_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::ROData> = true;\n",
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_instance.name,
+                                   hpp_register.name);
+
+                        std::print(p_file, "#endif\n");
+
+                        std::print(p_file,
+                                   "template<{0}_{1}_ROField_{2} Left, {0}_{1}_ROField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
+                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::ROData>(static_cast<std::uint32_t>(left_a) | "
+                                   "static_cast<std::uint32_t>(right_a));}}\n",
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_instance.name,
+                                   peripherial_namespace);
+                    }
+                }
+
                 if (false == hpp_register.rw.is_empty())
                 {
-                    for (const auto& instance : hpp_peripheral.instances)
+                    for (const auto& hpp_instance : hpp_peripheral.instances)
                     {
+                        std::print(p_file, "#if defined ");
+
+                        for (const auto& variant : hpp_instance.variants)
+                        {
+                            std::print(p_file, "{} {}", variant, &variant != &(hpp_instance.variants.back()) ? "||" : "\n");
+                        }
+
                         std::print(p_file, "template<typename Field>\n");
                         std::print(p_file,
                                    "concept {0}_{1}_RWField_{3} = {2}::{0}::Peripheral<{2}::{0}::{3}>::{1}::is_rw_field_v<Field>;\n",
                                    hpp_peripheral.name,
                                    hpp_register.name,
                                    peripherial_namespace,
-                                   instance.name);
+                                   hpp_instance.name);
+                        std::print(p_file,
+                                   "template<> template<> constexpr bool "
+                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_rw_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::RWData> = true;\n",
+                                   peripherial_namespace,
+                                   hpp_peripheral.name,
+                                   hpp_instance.name,
+                                   hpp_register.name);
+
+                        std::print(p_file, "#endif\n");
+
+                        std::print(p_file,
+                                   "template<{0}_{1}_RWField_{2} Left, {0}_{1}_RWField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
+                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::RWData>(static_cast<std::uint32_t>(left_a) | "
+                                   "static_cast<std::uint32_t>(right_a));}}\n",
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_instance.name,
+                                   peripherial_namespace);
+
+                        std::print(p_file,
+                                   "constexpr inline {3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::RWData operator << ({3}::{0}::{1} left_a, {3}::{0}::{2} "
+                                   "right_a){{return {{}};\n}}\n",
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   hpp_instance.name,
+                                   peripherial_namespace);
                     }
                 }
             }
