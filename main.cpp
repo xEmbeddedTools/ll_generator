@@ -1635,7 +1635,7 @@ int main(int argc, char* argv[])
                     for (const auto& http_enum : hpp_register.rw.enums)
                     {
                         std::print(p_file,
-                                   "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
+                                   "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::{3}> = true;\n",
                                    peripherial_namespace,
                                    hpp_peripheral.name,
                                    hpp_register.name,
