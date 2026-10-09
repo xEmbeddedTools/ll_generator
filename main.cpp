@@ -568,9 +568,16 @@ int main(int argc, char* argv[])
                 std::vector<std::string_view> variants;
             };
 
+            struct Address
+            {
+                std::string_view bus;
+                std::string_view offset;
+            };
+
             std::string_view name;
             std::vector<std::string_view> variants;
             std::vector<Pin> pins;
+            Address address;
         };
 
         std::string_view name;
@@ -578,6 +585,7 @@ int main(int argc, char* argv[])
 
         std::vector<Register> registers;
         std::vector<Instance> instances;
+        bool indexed = false;
     };
 
     std::vector<HPPPeripheral> hpp_peripherals;
@@ -729,6 +737,8 @@ int main(int argc, char* argv[])
 
                 hpp_instance.name = instance.name;
                 hpp_instance.variants = instance.variants;
+                hpp_instance.address.bus = bus.address;
+                hpp_instance.address.offset = instance.offset;
 
                 if (false == instance.pins.empty())
                 {
@@ -740,6 +750,20 @@ int main(int argc, char* argv[])
                 }
 
                 hpp_peripheral.instances.emplace_back(hpp_instance);
+            }
+
+            std::uint32_t indexed_registers = 0u;
+            for (const auto& hpp_register : hpp_peripheral.registers)
+            {
+                if (true == hpp_register.indexed)
+                {
+                    indexed_registers++;
+                }
+            }
+
+            if (hpp_peripheral.registers.size() == indexed_registers)
+            {
+                hpp_peripheral.indexed = true;
             }
 
             hpp_peripherals.emplace_back(hpp_peripheral);
@@ -1234,15 +1258,7 @@ int main(int argc, char* argv[])
         }
 
         std::print(p_file, "\n");
-        std::uint32_t indexed_registers = 0u;
-        for (const auto& hpp_register : hpp_peripheral.registers)
-        {
-            if (true == hpp_register.indexed)
-            {
-                indexed_registers++;
-            }
-        }
-        if (indexed_registers == hpp_peripheral.registers.size())
+        if (true == hpp_peripheral.indexed)
         {
             std::print(p_file, "template<typename Pin>\n");
             std::print(p_file, "requires std::is_enum<Pin>::value\n");
@@ -1346,12 +1362,40 @@ int main(int argc, char* argv[])
                 std::print(p_file, "struct {}\n", hpp_register.name);
                 std::print(p_file, "{{\n");
                 std::print(p_file, "enum class Data : std::uint32_t;\n");
+
+                if (false == hpp_register.wo.is_empty())
+                {
+                    std::print(p_file, "enum class WOData : std::uint32_t;\n");
+                }
+                if (false == hpp_register.ro.is_empty())
+                {
+                    std::print(p_file, "enum class ROData : std::uint32_t;\n");
+                }
+                if (false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "enum class RWData : std::uint32_t;\n");
+                }
+
                 std::print(p_file, "\n");
                 std::print(p_file, "operator Data() const\n");
                 std::print(p_file, "{{\n");
                 std::print(p_file, "return this->data;\n");
                 std::print(p_file, "}}\n");
                 std::print(p_file, "\n");
+
+                if (false == hpp_register.wo.is_empty())
+                {
+                    std::print(p_file, "template<typename T> static constexpr bool is_wo_field_v = false;\n");
+                }
+                if (false == hpp_register.ro.is_empty())
+                {
+                    std::print(p_file, "template<typename T> static constexpr bool is_ro_field_v = false;\n");
+                }
+                if (false == hpp_register.rw.is_empty())
+                {
+                    std::print(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;\n");
+                }
+
                 std::print(p_file, "private:\n");
                 std::print(p_file, "volatile Data* get_ptr()\n");
                 std::print(p_file, "{{\n");
@@ -1366,7 +1410,7 @@ int main(int argc, char* argv[])
             }
         }
 
-        if (indexed_registers == hpp_peripheral.registers.size())
+        if (true == hpp_peripheral.indexed)
         {
             std::print(p_file, "Instance<Pin> operator[](Pin pin_a)\n");
             std::print(p_file, "{{\n");
@@ -1380,6 +1424,16 @@ int main(int argc, char* argv[])
 
         std::print(p_file, "}};\n");
         std::print(p_file, "\n");
+
+        if (true == hpp_peripheral.indexed)
+        {
+            std::print(p_file, "template<typename Pin> static constexpr Peripheral<Pin>* create() = delete;\n");
+        }
+        else
+        {
+            std::print(p_file, "template<typename Instance> static constexpr Peripheral* create() = delete;\n");
+        }
+
         std::print(p_file, "}};\n");
     }
 
@@ -1387,13 +1441,55 @@ int main(int argc, char* argv[])
 
     for (const auto& hpp_peripheral : hpp_peripherals)
     {
+        for (const auto& hpp_instance : hpp_peripheral.instances)
+        {
+            std::print(p_file, "\n");
+            std::print(p_file, "// {} instances \n", hpp_peripheral.name);
+            std::print(p_file, "#if defined ");
+            for (const auto& variant : hpp_instance.variants)
+            {
+                std::print(p_file, "{} {}", variant, &variant != &(hpp_instance.variants.back()) ? "||" : "\n");
+            }
+            if (true == hpp_peripheral.indexed)
+            {
+                std::print(p_file,
+                           "template<> static constexpr {0}::{1}::Peripheral<{0}::{1}::{2}>* {0}::{1}::create<{0}::{1}::{2}>()\n",
+                           peripherial_namespace,
+                           hpp_peripheral.name,
+                           hpp_instance.name);
+                std::print(p_file, "{{\n");
+                std::print(p_file,
+                           "return reinterpret_cast<{0}::{1}::Peripheral<{0}::{1}::{2}>*>({3}u + {4}u);\n",
+                           peripherial_namespace,
+                           hpp_peripheral.name,
+                           hpp_instance.name,
+                           hpp_instance.address.bus,
+                           hpp_instance.address.offset);
+                std::print(p_file, "}}\n");
+            }
+            else
+            {
+                std::print(p_file,
+                           "template<> static constexpr {0}::{1}::Peripheral* {0}::{1}::create<{0}::{1}::{2}>()\n",
+                           peripherial_namespace,
+                           hpp_peripheral.name,
+                           hpp_instance.name);
+                std::print(p_file, "{{\n");
+                std::print(p_file,
+                           "return reinterpret_cast<{0}::{1}::Peripheral*>({2}u + {3}u);\n",
+                           peripherial_namespace,
+                           hpp_peripheral.name,
+                           hpp_instance.address.bus,
+                           hpp_instance.address.offset);
+                std::print(p_file, "}}\n");
+            }
+            std::print(p_file, "#endif\n");
+        }
+
         for (const auto& hpp_register : hpp_peripheral.registers)
         {
             if (false == hpp_register.indexed)
             {
-                std::print(p_file, "\n");
-                std::print(p_file, "// {}::{} operators\n", hpp_peripheral.name, hpp_register.name);
-
                 if (false == hpp_register.wo.is_empty())
                 {
                     std::print(p_file, "template<typename Field>\n");
@@ -1471,6 +1567,9 @@ int main(int argc, char* argv[])
                                hpp_peripheral.name,
                                hpp_register.name);
                 }
+
+                std::print(p_file, "\n");
+                std::print(p_file, "// {}::{} operators\n", hpp_peripheral.name, hpp_register.name);
 
                 if (false == hpp_register.wo.enums.empty())
                 {
@@ -1790,6 +1889,22 @@ int main(int argc, char* argv[])
                                    hpp_peripheral.name,
                                    hpp_register.name,
                                    hpp_range.name);
+                    }
+                }
+            }
+            else // indexed
+            {
+                if (false == hpp_register.rw.is_empty())
+                {
+                    for (const auto& instance : hpp_peripheral.instances)
+                    {
+                        std::print(p_file, "template<typename Field>\n");
+                        std::print(p_file,
+                                   "concept {0}_{1}_RWField_{3} = {2}::{0}::Peripheral<{2}::{0}::{3}>::{1}::is_rw_field_v<Field>;\n",
+                                   hpp_peripheral.name,
+                                   hpp_register.name,
+                                   peripherial_namespace,
+                                   instance.name);
                     }
                 }
             }
