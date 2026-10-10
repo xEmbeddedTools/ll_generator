@@ -1001,14 +1001,8 @@ int main(int argc, char* argv[])
                         std::print(p_file, "static constexpr std::size_t width = {}u;\n", hpp_range.width);
                         std::print(p_file, "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(hpp_range.width));
                         std::print(p_file, "\n");
-                        std::print(p_file, "operator WOData() const\n");
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "return this->data;\n");
-                        std::print(p_file, "}}\n");
-                        std::print(p_file, "operator std::uint32_t() const\n");
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
-                        std::print(p_file, "}}\n");
+                        r::x::write_only_conversion_operator(p_file);
+                        r::x::uint32_conversion_operator(p_file);
                         std::print(p_file, "private:\n");
                         std::print(p_file, "{} data;\n", r::type::write_only_storage);
                         std::print(p_file, "}};\n");
@@ -1025,14 +1019,8 @@ int main(int argc, char* argv[])
                         std::print(p_file, "static constexpr std::size_t width = {}u;\n", hpp_range.width);
                         std::print(p_file, "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(hpp_range.width));
                         std::print(p_file, "\n");
-                        std::print(p_file, "operator ROData() const\n");
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "return this->data;\n");
-                        std::print(p_file, "}}\n");
-                        std::print(p_file, "operator std::uint32_t() const\n");
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
-                        std::print(p_file, "}}\n");
+                        r::x::read_only_conversion_operator(p_file);
+                        r::x::uint32_conversion_operator(p_file);
 
                         std::print(p_file, "private:\n");
                         std::print(p_file, "{} data;\n", r::type::read_only_storage);
@@ -1051,14 +1039,8 @@ int main(int argc, char* argv[])
                         std::print(p_file, "static constexpr std::size_t width = {}u;\n", hpp_range.width);
                         std::print(p_file, "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(hpp_range.width));
                         std::print(p_file, "\n");
-                        std::print(p_file, "operator RWData() const\n");
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "return this->data;\n");
-                        std::print(p_file, "}}\n");
-                        std::print(p_file, "operator std::uint32_t() const\n");
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
-                        std::print(p_file, "}}\n");
+                        r::x::read_write_conversion_operator(p_file);
+                        r::x::uint32_conversion_operator(p_file);
                         std::print(p_file, "private:\n");
                         std::print(p_file, "{} data;\n", r::type::read_write_storage);
                         std::print(p_file, "}};\n");
@@ -1068,10 +1050,7 @@ int main(int argc, char* argv[])
                 if (false == hpp_register.wo.is_empty() || false == hpp_register.rw.is_empty())
                 {
                     std::print(p_file, "\n");
-                    std::print(p_file, "operator std::uint32_t() const\n");
-                    std::print(p_file, "{{\n");
-                    std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
-                    std::print(p_file, "}}\n");
+                    r::x::uint32_conversion_operator(p_file);
                     std::print(p_file, "\n");
                 }
 
@@ -1398,10 +1377,7 @@ int main(int argc, char* argv[])
                 if (false == hpp_register.wo.is_empty() || false == hpp_register.rw.is_empty())
                 {
                     std::print(p_file, "\n");
-                    std::print(p_file, "operator std::uint32_t() const\n");
-                    std::print(p_file, "{{\n");
-                    std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
-                    std::print(p_file, "}}\n");
+                    r::x::uint32_conversion_operator(p_file);
                     std::print(p_file, "\n");
                 }
 

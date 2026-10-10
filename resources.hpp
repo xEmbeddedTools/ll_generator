@@ -132,4 +132,37 @@ struct type
     static constexpr std::string_view write_only_flag = "WOFlag";
     static constexpr std::string_view read_write_flag = "RWFlag";
 };
+
+struct x
+{
+    static void read_only_conversion_operator(FILE* p_file_a)
+    {
+        std::print(p_file_a, "operator {}() const\n", r::type::read_only_storage);
+        std::print(p_file_a, "{{\n");
+        std::print(p_file_a, "return static_cast<{}>(this->data);\n", r::type::read_only_storage);
+        std::print(p_file_a, "}}\n");
+    }
+    static void write_only_conversion_operator(FILE* p_file_a)
+    {
+        std::print(p_file_a, "operator {}() const\n", r::type::write_only_storage);
+        std::print(p_file_a, "{{\n");
+        std::print(p_file_a, "return static_cast<{}>(this->data);\n", r::type::write_only_storage);
+        std::print(p_file_a, "}}\n");
+    }
+    static void read_write_conversion_operator(FILE* p_file_a)
+    {
+        std::print(p_file_a, "operator {}() const\n", r::type::read_write_storage);
+        std::print(p_file_a, "{{\n");
+        std::print(p_file_a, "return static_cast<{}>(this->data);\n", r::type::read_write_storage);
+        std::print(p_file_a, "}}\n");
+    }
+
+    static void uint32_conversion_operator(FILE* p_file_a)
+    {
+        std::print(p_file_a, "operator std::uint32_t() const\n");
+        std::print(p_file_a, "{{\n");
+        std::print(p_file_a, "return static_cast<std::uint32_t>(this->data);\n");
+        std::print(p_file_a, "}}\n");
+    }
+};
 } // namespace r
