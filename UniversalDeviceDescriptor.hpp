@@ -95,6 +95,8 @@ struct UniversalDeviceDescriptor
 
                 std::string_view name;
                 std::string_view description;
+                std::string_view width;
+                std::string_view offset;
 
                 std::vector<Field> fields;
 
@@ -102,6 +104,8 @@ struct UniversalDeviceDescriptor
                 Register(const xjson::Document::Object& node_a)
                     : name(node_a.get<xjson::Document::Value>("name"))
                     , description(node_a.get<xjson::Document::Value>("description"))
+                    , width(node_a.get<xjson::Document::Value>("width"))
+                    , offset(node_a.get<xjson::Document::Value>("offset"))
                 {
                 }
                 Register& operator=(const xjson::Document::Object& node_a)

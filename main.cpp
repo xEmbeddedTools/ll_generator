@@ -23,6 +23,7 @@
 #include <xjson/Document.hpp>
 
 // this
+#include <HPPPeripheral.hpp>
 #include <UniversalDeviceDescriptor.hpp>
 #include <common/Version.hpp>
 #include <resources.hpp>
@@ -479,115 +480,6 @@ int main(int argc, char* argv[])
     const auto peripherial_namespace =
         std::format("xmcu::soc::{}::{}::{}::{}::{}", udd.mcu.vendor, udd.cpu.architecture, udd.cpu.name, udd.mcu.family, udd.mcu.rm);
 
-    struct HPPPeripheral
-    {
-        struct Register
-        {
-            struct Flag
-            {
-                std::string_view name;
-                std::string_view macro;
-                std::string_view description;
-                std::string_view offset;
-            };
-            struct Enum
-            {
-                struct Value
-                {
-                    std::string_view name;
-                    std::string_view macro;
-                    std::string_view description;
-                    std::string_view value;
-                };
-
-                std::string_view name;
-                std::string_view macro;
-                std::string_view description;
-                std::string_view width;
-                std::string_view offset;
-                bool indexed = false;
-
-                std::vector<Value> values;
-            };
-            struct Range
-            {
-                std::string_view name;
-                std::string_view macro;
-                std::string_view description;
-                std::string_view offset;
-                std::string_view width;
-                bool indexed = false;
-            };
-
-            struct
-            {
-                std::vector<Flag> flags;
-                std::vector<Enum> enums;
-                std::vector<Range> ranges;
-
-                bool is_empty() const
-                {
-                    return this->flags.empty() && this->enums.empty() && this->ranges.empty();
-                }
-            } ro;
-            struct
-            {
-                std::vector<Flag> flags;
-                std::vector<Enum> enums;
-                std::vector<Range> ranges;
-
-                bool is_empty() const
-                {
-                    return this->flags.empty() && this->enums.empty() && this->ranges.empty();
-                }
-            } wo;
-            struct
-            {
-                std::vector<Flag> flags;
-                std::vector<Enum> enums;
-                std::vector<Range> ranges;
-
-                bool is_empty() const
-                {
-                    return this->flags.empty() && this->enums.empty() && this->ranges.empty();
-                }
-            } rw;
-
-            std::string name;
-            std::string description;
-            bool indexed = false;
-        };
-        struct Instance
-        {
-            struct Pin
-            {
-                std::string_view name;
-                std::string_view macro;
-                std::string_view value;
-
-                std::vector<std::string_view> variants;
-            };
-
-            struct Address
-            {
-                std::string_view bus;
-                std::string_view offset;
-            };
-
-            std::string_view name;
-            std::vector<std::string_view> variants;
-            std::vector<Pin> pins;
-            Address address;
-        };
-
-        std::string_view name;
-        std::string_view description;
-
-        std::vector<Register> registers;
-        std::vector<Instance> instances;
-        bool indexed = false;
-    };
-
     std::vector<HPPPeripheral> hpp_peripherals;
 
     std::print(p_file, "#pragma once\n\n");
@@ -617,6 +509,8 @@ int main(int argc, char* argv[])
                 hpp_register.description = reg.description;
                 hpp_register.name = reg.name;
                 hpp_register.indexed = 1u == reg.fields.size() && true == reg.fields[0].indexed;
+                hpp_register.width = reg.width;
+                hpp_register.offset = reg.offset;
 
                 for (const auto& field : reg.fields)
                 {
