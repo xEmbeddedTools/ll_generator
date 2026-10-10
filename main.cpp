@@ -1061,19 +1061,11 @@ int main(int argc, char* argv[])
 
                 if (false == hpp_register.wo.is_empty())
                 {
-                    std::print(p_file, "{}& operator = (WOData data_a)\n", hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file, "this->data = static_cast<Data>(data_a);\n");
-                    std::print(p_file, "return *this;\n");
-                    std::print(p_file, "}}\n");
+                    r::x::assigment_operator(p_file, hpp_register.name, r::type::write_only_storage);
 
                     if (false == hpp_register.wo.flags.empty())
                     {
-                        std::print(p_file, "{}& operator = (WOFlag flag_a)\n", hpp_register.name);
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "this->data = static_cast<Data>(flag_a);\n");
-                        std::print(p_file, "return *this;\n");
-                        std::print(p_file, "}}\n");
+                        r::x::assigment_operator(p_file, hpp_register.name, r::type::write_only_flag);
                     }
                     if (false == hpp_register.wo.enums.empty())
                     {
@@ -1102,19 +1094,11 @@ int main(int argc, char* argv[])
                 }
                 if (false == hpp_register.rw.is_empty())
                 {
-                    std::print(p_file, "{}& operator = (RWData data_a)\n", hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file, "this->data = static_cast<Data>(data_a);\n");
-                    std::print(p_file, "return *this;\n");
-                    std::print(p_file, "}}\n");
+                    r::x::assigment_operator(p_file, hpp_register.name, r::type::read_write_storage);
 
                     if (false == hpp_register.rw.flags.empty())
                     {
-                        std::print(p_file, "{}& operator = (RWFlag flag_a)\n", hpp_register.name);
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "this->data = static_cast<Data>(flag_a);\n");
-                        std::print(p_file, "return *this;\n");
-                        std::print(p_file, "}}\n");
+                        r::x::assigment_operator(p_file, hpp_register.name, r::type::read_write_flag);
                     }
                     if (false == hpp_register.rw.enums.empty())
                     {
@@ -1179,7 +1163,7 @@ int main(int argc, char* argv[])
                 }
 
                 std::print(p_file, "private:\n");
-                std::print(p_file, "{} data;\n", r::type::default_storage);
+                std::print(p_file, "volatile {} data;\n", r::type::default_storage);
                 std::print(p_file, "}};\n");
             }
             else
@@ -1391,21 +1375,18 @@ int main(int argc, char* argv[])
                 }
                 if (false == hpp_register.rw.is_empty())
                 {
-                    std::print(p_file, "constexpr {} operator = (RWData data_a)\n", hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file, "this->data = static_cast<Data>(data_a);\n");
-                    std::print(p_file, "return *this;\n");
-                    std::print(p_file, "}}\n");
+                    r::x::assigment_operator(p_file, hpp_register.name, r::type::read_write_storage);
+
                     std::print(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;\n");
                 }
 
                 std::print(p_file, "private:\n");
-                std::print(p_file, "volatile Data* get_ptr()\n");
+                std::print(p_file, "volatile {}* get_ptr()\n", r::type::default_storage);
                 std::print(p_file, "{{\n");
                 std::print(p_file, "return &(this->data);\n");
                 std::print(p_file, "}}\n");
                 std::print(p_file, "\n");
-                std::print(p_file, "volatile Data data;\n");
+                std::print(p_file, "volatile {} data;\n", r::type::default_storage);
                 std::print(p_file, "\n");
                 std::print(p_file, "friend Instance<Pin>;\n");
                 std::print(p_file, "}}{}; // {}\n", to_lower(hpp_register.name), hpp_register.description);

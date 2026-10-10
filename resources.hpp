@@ -164,5 +164,14 @@ struct x
         std::print(p_file_a, "return static_cast<std::uint32_t>(this->data);\n");
         std::print(p_file_a, "}}\n");
     }
+
+    static void assigment_operator(FILE* p_file_a, std::string_view register_name_a, std::string_view read_only_data_type)
+    {
+        std::print(p_file_a, "constexpr {}& operator = ({} data_a)\n", register_name_a, read_only_data_type);
+        std::print(p_file_a, "{{\n");
+        std::print(p_file_a, "this->data = static_cast<{}>(data_a);\n", type::default_storage);
+        std::print(p_file_a, "return *this;\n");
+        std::print(p_file_a, "}}\n");
+    }
 };
 } // namespace r
