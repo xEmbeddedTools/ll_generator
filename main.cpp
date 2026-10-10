@@ -848,19 +848,19 @@ int main(int argc, char* argv[])
                 std::print(p_file, "struct {}\n", hpp_register.name);
                 std::print(p_file, "{{\n");
 
-                std::print(p_file, "enum class Data : std::uint32_t;\n");
+                std::print(p_file, "{}\n", r::declaration::default_storage);
 
                 if (false == hpp_register.wo.is_empty())
                 {
-                    std::print(p_file, "enum class WOData : std::uint32_t;\n");
+                    std::print(p_file, "{}\n", r::declaration::write_only_storage);
                 }
                 if (false == hpp_register.ro.is_empty())
                 {
-                    std::print(p_file, "enum class ROData : std::uint32_t;\n");
+                    std::print(p_file, "{}\n", r::declaration::read_only_storage);
                 }
                 if (false == hpp_register.rw.is_empty())
                 {
-                    std::print(p_file, "enum class RWData : std::uint32_t;\n");
+                    std::print(p_file, "{}\n", r::declaration::read_write_storage);
                 }
 
                 if (false == hpp_register.wo.is_empty() || false == hpp_register.ro.is_empty() || false == hpp_register.rw.is_empty())
@@ -870,7 +870,7 @@ int main(int argc, char* argv[])
 
                 if (false == hpp_register.wo.flags.empty())
                 {
-                    std::print(p_file, "enum class WOFlag : std::uint32_t\n");
+                    std::print(p_file, "{}\n", r::declaration::write_only_flag);
                     std::print(p_file, "{{\n");
                     for (const auto& hpp_flag : hpp_register.wo.flags)
                     {
@@ -885,7 +885,7 @@ int main(int argc, char* argv[])
                 }
                 if (false == hpp_register.ro.flags.empty())
                 {
-                    std::print(p_file, "enum class ROFlag : std::uint32_t\n");
+                    std::print(p_file, "{}\n", r::declaration::read_only_flag);
                     std::print(p_file, "{{\n");
                     for (const auto& hpp_enum_field : hpp_register.ro.flags)
                     {
@@ -901,7 +901,7 @@ int main(int argc, char* argv[])
                 }
                 if (false == hpp_register.rw.flags.empty())
                 {
-                    std::print(p_file, "enum class RWFlag : std::uint32_t\n");
+                    std::print(p_file, "{}\n", r::declaration::read_write_flag);
                     std::print(p_file, "{{\n");
                     for (const auto& hpp_enum_field : hpp_register.rw.flags)
                     {
@@ -1010,7 +1010,7 @@ int main(int argc, char* argv[])
                         std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
                         std::print(p_file, "}}\n");
                         std::print(p_file, "private:\n");
-                        std::print(p_file, "WOData data;\n");
+                        std::print(p_file, "{} data;\n", r::type::write_only_storage);
                         std::print(p_file, "}};\n");
                     }
                 }
@@ -1035,7 +1035,7 @@ int main(int argc, char* argv[])
                         std::print(p_file, "}}\n");
 
                         std::print(p_file, "private:\n");
-                        std::print(p_file, "ROData data;\n");
+                        std::print(p_file, "{} data;\n", r::type::read_only_storage);
                         std::print(p_file, "}};\n");
                     }
                 }
@@ -1060,7 +1060,7 @@ int main(int argc, char* argv[])
                         std::print(p_file, "return static_cast<std::uint32_t>(this->data);\n");
                         std::print(p_file, "}}\n");
                         std::print(p_file, "private:\n");
-                        std::print(p_file, "RWData data;\n");
+                        std::print(p_file, "{} data;\n", r::type::read_write_storage);
                         std::print(p_file, "}};\n");
                     }
                 }
@@ -1170,15 +1170,15 @@ int main(int argc, char* argv[])
 
                 if (false == hpp_register.wo.flags.empty())
                 {
-                    std::print(p_file, "using enum WOFlag;\n");
+                    std::print(p_file, "using enum {};\n", r::type::write_only_flag);
                 }
                 if (false == hpp_register.ro.flags.empty())
                 {
-                    std::print(p_file, "using enum ROFlag;\n");
+                    std::print(p_file, "using enum {};\n", r::type::read_only_flag);
                 }
                 if (false == hpp_register.rw.flags.empty())
                 {
-                    std::print(p_file, "using enum RWFlag;\n");
+                    std::print(p_file, "using enum {};\n", r::type::read_write_flag);
                 }
 
                 if (false == hpp_register.wo.flags.empty() || false == hpp_register.ro.flags.empty() || false == hpp_register.rw.flags.empty())
@@ -1200,7 +1200,7 @@ int main(int argc, char* argv[])
                 }
 
                 std::print(p_file, "private:\n");
-                std::print(p_file, "Data data;\n");
+                std::print(p_file, "{} data;\n", r::type::default_storage);
                 std::print(p_file, "}};\n");
             }
             else
@@ -1299,8 +1299,9 @@ int main(int argc, char* argv[])
                                    "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{}>(this));\n",
                                    to_lower(hpp_register.name));
                         std::print(p_file,
-                                   "volatile typename gpio::Peripheral<Pin>::{}::Data* p_r = p_this->p_peripheral->{}.get_ptr();\n",
+                                   "volatile typename gpio::Peripheral<Pin>::{}::{}* p_r = p_this->p_peripheral->{}.get_ptr();\n",
                                    hpp_register.name,
+                                   r::type::default_storage,
                                    to_lower(hpp_register.name));
                         std::print(p_file,
                                    "bit::flag::set(reinterpret_cast<volatile std::uint32_t*>(p_r), {0} << (p_this->index * {1}u), "
@@ -1317,8 +1318,9 @@ int main(int argc, char* argv[])
                                    "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{}>(this));\n",
                                    to_lower(hpp_register.name));
                         std::print(p_file,
-                                   "volatile typename gpio::Peripheral<Pin>::{}::Data* p_r = p_this->p_peripheral->{};\n",
+                                   "volatile typename gpio::Peripheral<Pin>::{}::{}* p_r = p_this->p_peripheral->{};\n",
                                    hpp_register.name,
+                                   r::type::default_storage,
                                    to_lower(hpp_register.name));
                         std::print(p_file,
                                    "return static_cast<gpio::{}>((static_cast<std::uint32_t>(*p_r) >> (p_this->index * {}u)) & {}u);",
@@ -1371,19 +1373,19 @@ int main(int argc, char* argv[])
             {
                 std::print(p_file, "struct {}\n", hpp_register.name);
                 std::print(p_file, "{{\n");
-                std::print(p_file, "enum class Data : std::uint32_t;\n");
+                std::print(p_file, "{}\n", r::declaration::default_storage);
 
                 if (false == hpp_register.wo.is_empty())
                 {
-                    std::print(p_file, "enum class WOData : std::uint32_t;\n");
+                    std::print(p_file, "{}\n", r::declaration::write_only_storage);
                 }
                 if (false == hpp_register.ro.is_empty())
                 {
-                    std::print(p_file, "enum class ROData : std::uint32_t;\n");
+                    std::print(p_file, "{}\n", r::declaration::read_only_storage);
                 }
                 if (false == hpp_register.rw.is_empty())
                 {
-                    std::print(p_file, "enum class RWData : std::uint32_t;\n");
+                    std::print(p_file, "{}\n", r::declaration::read_write_storage);
                 }
 
                 std::print(p_file, "\n");
@@ -1546,10 +1548,11 @@ int main(int argc, char* argv[])
                 if (false == hpp_register.wo.is_empty())
                 {
                     std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::WOData> = true;\n",
+                               "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::{3}> = true;\n",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::write_only_storage);
                     std::print(p_file,
                                "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}> = true;\n",
                                peripherial_namespace,
@@ -1559,18 +1562,20 @@ int main(int argc, char* argv[])
                 if (false == hpp_register.ro.is_empty())
                 {
                     std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::ROData> = true;\n",
+                               "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_only_storage);
                 }
                 if (false == hpp_register.rw.is_empty())
                 {
                     std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::RWData> = true;\n",
+                               "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::{3}> = true;\n",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_write_storage);
                     std::print(p_file,
                                "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}> = true;\n",
                                peripherial_namespace,
@@ -1581,26 +1586,29 @@ int main(int argc, char* argv[])
                 if (false == hpp_register.wo.flags.empty())
                 {
                     std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::WOFlag> = true;\n",
+                               "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::{3}> = true;\n",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::write_only_flag);
                 }
                 if (false == hpp_register.ro.flags.empty())
                 {
                     std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::ROFlag> = true;\n",
+                               "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_only_flag);
                 }
                 if (false == hpp_register.rw.flags.empty())
                 {
                     std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::RWFlag> = true;\n",
+                               "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::{3}> = true;\n",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_write_flag);
                 }
 
                 std::print(p_file, "\n");
@@ -1693,10 +1701,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::WOData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::write_only_storage);
                     std::print(p_file, "}}\n");
 
                     std::print(p_file,
@@ -1705,10 +1714,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::WOData>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::write_only_storage);
                     std::print(p_file, "}}\n");
 
                     std::print(p_file, "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right>\n", hpp_peripheral.name, hpp_register.name);
@@ -1740,10 +1750,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::ROData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_only_storage);
                     std::print(p_file, "}}\n");
 
                     std::print(p_file,
@@ -1752,10 +1763,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::RWData>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_write_storage);
                     std::print(p_file, "}}\n");
 
                     std::print(p_file, "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right>\n", hpp_peripheral.name, hpp_register.name);
@@ -1787,10 +1799,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::RWData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_write_storage);
                     std::print(p_file, "}}\n");
 
                     std::print(p_file,
@@ -1799,10 +1812,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::RWData>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_write_storage);
                     std::print(p_file, "}}\n");
 
                     std::print(p_file, "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right>\n", hpp_peripheral.name, hpp_register.name);
@@ -1835,10 +1849,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::WOData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::write_only_storage);
                     std::print(p_file, "}}\n");
                     std::print(p_file,
                                "template<{0}_{1}_WOField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
@@ -1846,10 +1861,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::WOData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::write_only_storage);
                     std::print(p_file, "}}\n");
                 }
 
@@ -1862,10 +1878,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::ROData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_only_storage);
                     std::print(p_file, "}}\n");
                     std::print(p_file,
                                "template<{0}_{1}_ROField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
@@ -1873,10 +1890,11 @@ int main(int argc, char* argv[])
                                hpp_register.name);
                     std::print(p_file, "{{\n");
                     std::print(p_file,
-                               "return static_cast<{}::{}::{}::ROData>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
+                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
                                peripherial_namespace,
                                hpp_peripheral.name,
-                               hpp_register.name);
+                               hpp_register.name,
+                               r::type::read_only_storage);
                     std::print(p_file, "}}\n");
                 }
 
@@ -2002,11 +2020,12 @@ int main(int argc, char* argv[])
                                    hpp_instance.name);
                         std::print(p_file,
                                    "template<> template<> constexpr bool "
-                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_wo_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::WOData> = true;\n",
+                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_wo_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::{4}> = true;\n",
                                    peripherial_namespace,
                                    hpp_peripheral.name,
                                    hpp_instance.name,
-                                   hpp_register.name);
+                                   hpp_register.name,
+                                   r::type::write_only_storage);
                         std::print(p_file,
                                    "template<> template<> constexpr bool "
                                    "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_wo_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}> = true;\n",
@@ -2017,20 +2036,22 @@ int main(int argc, char* argv[])
 
                         std::print(p_file,
                                    "template<{0}_{1}_WOField_{2} Left, {0}_{1}_WOField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::WOData>(static_cast<std::uint32_t>(left_a) | "
+                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4}>(static_cast<std::uint32_t>(left_a) | "
                                    "static_cast<std::uint32_t>(right_a));}}\n",
                                    hpp_peripheral.name,
                                    hpp_register.name,
                                    hpp_instance.name,
-                                   peripherial_namespace);
+                                   peripherial_namespace,
+                                   r::type::write_only_storage);
 
                         std::print(p_file,
-                                   "constexpr inline {3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::WOData operator << ({3}::{0}::{1} left_a, {3}::{0}::{2} "
+                                   "constexpr inline {3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4} operator << ({3}::{0}::{1} left_a, {3}::{0}::{2} "
                                    "right_a){{return {{}};\n}}\n",
                                    hpp_peripheral.name,
                                    hpp_register.name,
                                    hpp_instance.name,
-                                   peripherial_namespace);
+                                   peripherial_namespace,
+                                   r::type::write_only_storage);
 
                         std::print(p_file, "#endif\n");
                     }
@@ -2055,19 +2076,21 @@ int main(int argc, char* argv[])
                                    hpp_instance.name);
                         std::print(p_file,
                                    "template<> template<> constexpr bool "
-                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_ro_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::ROData> = true;\n",
+                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_ro_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::{4}> = true;\n",
                                    peripherial_namespace,
                                    hpp_peripheral.name,
                                    hpp_instance.name,
-                                   hpp_register.name);
+                                   hpp_register.name,
+                                   r::type::read_only_storage);
                         std::print(p_file,
                                    "template<{0}_{1}_ROField_{2} Left, {0}_{1}_ROField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::ROData>(static_cast<std::uint32_t>(left_a) | "
+                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4}>(static_cast<std::uint32_t>(left_a) | "
                                    "static_cast<std::uint32_t>(right_a));}}\n",
                                    hpp_peripheral.name,
                                    hpp_register.name,
                                    hpp_instance.name,
-                                   peripherial_namespace);
+                                   peripherial_namespace,
+                                   r::type::read_only_storage);
 
                         std::print(p_file, "#endif\n");
                     }
@@ -2093,11 +2116,12 @@ int main(int argc, char* argv[])
                                    hpp_instance.name);
                         std::print(p_file,
                                    "template<> template<> constexpr bool "
-                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_rw_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::RWData> = true;\n",
+                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_rw_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::{4}> = true;\n",
                                    peripherial_namespace,
                                    hpp_peripheral.name,
                                    hpp_instance.name,
-                                   hpp_register.name);
+                                   hpp_register.name,
+                                   r::type::read_write_storage);
                         std::print(p_file,
                                    "template<> template<> constexpr bool "
                                    "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_rw_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}> = true;\n",
@@ -2108,31 +2132,34 @@ int main(int argc, char* argv[])
 
                         std::print(p_file,
                                    "template<{0}_{1}_RWField_{2} Left, {0}_{1}_RWField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::RWData>(static_cast<std::uint32_t>(left_a) | "
+                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4}>(static_cast<std::uint32_t>(left_a) | "
                                    "static_cast<std::uint32_t>(right_a));}}\n",
                                    hpp_peripheral.name,
                                    hpp_register.name,
                                    hpp_instance.name,
-                                   peripherial_namespace);
+                                   peripherial_namespace,
+                                   r::type::read_write_storage);
                         std::print(p_file,
                                    "template<{0}_{1}_RWField_{2} Left, {0}_{1}_RWField_{2} Right> inline constexpr auto operator&(Left left_a, Right "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::RWData>(static_cast<std::uint32_t>(left_a) & "
+                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4}>(static_cast<std::uint32_t>(left_a) & "
                                    "static_cast<std::uint32_t>(right_a));}}\n",
                                    hpp_peripheral.name,
                                    hpp_register.name,
                                    hpp_instance.name,
-                                   peripherial_namespace);
+                                   peripherial_namespace,
+                                   r::type::read_write_storage);
 
                         std::print(p_file,
-                                   "constexpr inline {3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::RWData operator << ({3}::{0}::{1} left_a, {3}::{0}::{2} "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::RWData>(static_cast<std::uint32_t>(left_a) << "
+                                   "constexpr inline {3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{5} operator << ({3}::{0}::{1} left_a, {3}::{0}::{2} "
+                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{5}>(static_cast<std::uint32_t>(left_a) << "
                                    "(static_cast<std::uint32_t>(right_a) * {4}u));\n}}\n",
                                    hpp_peripheral.name,
                                    hpp_register.name,
                                    hpp_instance.name,
                                    peripherial_namespace,
                                    // TODO: hardcode
-                                   hpp_register.rw.enums[0].width);
+                                   hpp_register.rw.enums[0].width,
+                                   r::type::read_write_storage);
 
                         std::print(p_file, "#endif\n");
                     }

@@ -108,4 +108,28 @@ public:
     };
 };
 )";
+
+struct declaration
+{
+    static constexpr std::string_view default_storage = "enum class Data : std::uint32_t;";
+    static constexpr std::string_view read_only_storage = "enum class ROData : std::uint32_t;";
+    static constexpr std::string_view write_only_storage = "enum class WOData : std::uint32_t;";
+    static constexpr std::string_view read_write_storage = "enum class RWData : std::uint32_t;";
+
+    static constexpr std::string_view read_only_flag = "enum class ROFlag : std::uint32_t";
+    static constexpr std::string_view write_only_flag = "enum class WOFlag : std::uint32_t";
+    static constexpr std::string_view read_write_flag = "enum class RWFlag : std::uint32_t";
+};
+
+struct type
+{
+    static constexpr std::string_view default_storage = "Data";
+    static constexpr std::string_view read_only_storage = "ROData";
+    static constexpr std::string_view write_only_storage = "WOData";
+    static constexpr std::string_view read_write_storage = "RWData";
+
+    static constexpr std::string_view read_only_flag = "ROFlag";
+    static constexpr std::string_view write_only_flag = "WOFlag";
+    static constexpr std::string_view read_write_flag = "RWFlag";
+};
 } // namespace r
