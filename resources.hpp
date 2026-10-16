@@ -131,6 +131,8 @@ struct type
     static constexpr std::string_view read_only_flag = "ROFlag";
     static constexpr std::string_view write_only_flag = "WOFlag";
     static constexpr std::string_view read_write_flag = "RWFlag";
+
+    static constexpr std::string_view registers_group = "Peripheral";
 };
 
 struct x

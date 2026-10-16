@@ -75,25 +75,7 @@ std::string to_upper(std::string_view data_a)
     std::transform(data_a.begin(), data_a.end(), result.begin(), [](unsigned char c) { return std::toupper(c); });
     return result;
 }
-std::string get_hex_bitmask(std::string_view lengthStr)
-{
-    std::uint32_t length = 0;
-    std::uint32_t mask = 0;
-
-    std::from_chars(lengthStr.data(), lengthStr.data() + lengthStr.size(), length);
-
-    if (length >= 32u)
-    {
-        mask = 0xFFFFFFFFu;
-    }
-    else
-    {
-        mask = (1u << length) - 1u;
-    }
-
-    return std::format("0x{:X}", mask);
-}
-std::uint32_t get_hex_bitmask(std::uint32_t width_a)
+std::uint32_t get_bitmask(std::uint32_t width_a)
 {
     std::uint32_t mask = 0;
 
@@ -191,7 +173,7 @@ bool validate_uud_file(const xjson::Document::Object& root_a)
                         return false;
                     }
 
-                    const auto name = instance.get<xjson::Document::Value>("name");
+                    const auto name = instance.get<xjson::Document::Object>("name");
                     const auto offset = instance.get<xjson::Document::Value>("offset");
                     const auto variants = instance.get<xjson::Document::Array>("variants");
                     const auto pins = instance.get<xjson::Document::Array>("pins");
@@ -246,50 +228,101 @@ bool validate_uud_file(const xjson::Document::Object& root_a)
 
                     const auto name = reg.get<xjson::Document::Value>("name");
                     const auto description = reg.get<xjson::Document::Value>("description");
-                    const auto fields = reg.get<xjson::Document::Array>("fields");
+                    const auto fields = reg.get<xjson::Document::Object>("fields");
 
-                    if (false == reg || false == name || false == description || false == fields || 0u == fields.elements_count)
+                    if (false == reg || false == name || false == description || false == fields)
                     {
                         return false;
                     }
 
-                    for (std::size_t field_index = 0u; field_index < fields.elements_count; field_index++)
+                    // fields
                     {
-                        const auto field = fields.get<xjson::Document::Object>(field_index);
+                        const auto looped = fields.get<xjson::Document::Object>("looped");
+                        const auto linear = fields.get<xjson::Document::Array>("linear");
 
-                        const auto name = field.get<xjson::Document::Object>("name");
-                        const auto description = field.get<xjson::Document::Value>("description");
-                        const auto width = field.get<xjson::Document::Value>("width");
-                        const auto offset = field.get<xjson::Document::Value>("offset");
-                        const auto count = field.get<xjson::Document::Value>("count");
-                        const auto access = field.get<xjson::Document::Value>("access");
-                        const auto indexed = field.get<xjson::Document::Value>("indexed");
-                        const auto enums = field.get<xjson::Document::Array>("enums");
-
-                        // mandatory properties
-                        if (false == name || false == description || false == width || false == offset || false == count || false == access || false == indexed)
+                        if (false == looped || false == linear)
                         {
                             return false;
                         }
 
-                        // name
-                        {
-                            const auto def = name.get<xjson::Document::Value>("default");
-                            const auto macro = name.get<xjson::Document::Value>("macro");
+                        bool not_empty = 0u != looped.fields_count || 0u != linear.elements_count;
 
-                            if (false == def || false == macro)
+                        if (false == not_empty)
+                        {
+                            return false;
+                        }
+
+                        for (std::size_t linear_field_index = 0u; linear_field_index < linear.elements_count; linear_field_index++)
+                        {
+                            const auto linear_field = linear.get<xjson::Document::Object>(linear_field_index);
+
+                            if (false == linear_field)
                             {
                                 return false;
                             }
 
-                            if (def.length == 0u && registers.elements_count > 0u && "false" == indexed)
+                            // field
                             {
-                                return false;
+                                const auto name = linear_field.get<xjson::Document::Object>("name");
+                                const auto description = linear_field.get<xjson::Document::Value>("description");
+                                const auto width = linear_field.get<xjson::Document::Value>("width");
+                                const auto offset = linear_field.get<xjson::Document::Value>("offset");
+                                const auto access = linear_field.get<xjson::Document::Value>("access");
+                                const auto enums = linear_field.get<xjson::Document::Array>("enums");
+
+                                if (false == name || false == description || false == width || false == offset || false == access)
+                                {
+                                    return false;
+                                }
+
+                                if (true == enums)
+                                {
+                                    for (std::size_t enum_index = 0u; enum_index < enums.elements_count; enum_index++)
+                                    {
+                                        const auto en = enums.get<xjson::Document::Object>(enum_index);
+
+                                        if (false == en)
+                                        {
+                                            return false;
+                                        }
+
+                                        const auto name = en.get<xjson::Document::Object>("name");
+                                        const auto description = en.get<xjson::Document::Value>("description");
+                                        const auto value = en.get<xjson::Document::Value>("value");
+
+                                        if (false == name || false == description || false == value)
+                                        {
+                                            return false;
+                                        }
+
+                                        // name
+                                        {
+                                            const auto default_ = name.get<xjson::Document::Value>("default");
+                                            const auto macro = name.get<xjson::Document::Value>("macro");
+
+                                            if (false == default_ || false == macro)
+                                            {
+                                                return false;
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 
-                        if (true == enums)
+                        if (0u != looped.fields_count)
                         {
+                            const auto width = looped.get<xjson::Document::Value>("width");
+                            const auto offset = looped.get<xjson::Document::Value>("offset");
+                            const auto count = looped.get<xjson::Document::Value>("count");
+                            const auto access = looped.get<xjson::Document::Value>("access");
+                            const auto enums = looped.get<xjson::Document::Array>("enums");
+
+                            if (false == width || false == offset || false == count || false == access || false == enums)
+                            {
+                                return false;
+                            }
+
                             for (std::size_t enum_index = 0u; enum_index < enums.elements_count; enum_index++)
                             {
                                 const auto en = enums.get<xjson::Document::Object>(enum_index);
@@ -299,23 +332,26 @@ bool validate_uud_file(const xjson::Document::Object& root_a)
                                     return false;
                                 }
 
-                                const auto name = en.get<xjson::Document::Object>("name");
-                                const auto value = en.get<xjson::Document::Value>("value");
-                                const auto description = en.get<xjson::Document::Value>("description");
-
-                                if (false == name || false == value || false == description)
+                                // enum
                                 {
-                                    return false;
-                                }
+                                    const auto name = en.get<xjson::Document::Object>("name");
+                                    const auto description = en.get<xjson::Document::Value>("description");
+                                    const auto value = en.get<xjson::Document::Value>("value");
 
-                                // name
-                                {
-                                    const auto def = name.get<xjson::Document::Value>("default");
-                                    const auto macro = name.get<xjson::Document::Value>("macro");
-
-                                    if (false == def || false == macro)
+                                    if (false == name || false == description || false == value)
                                     {
                                         return false;
+                                    }
+
+                                    // name
+                                    {
+                                        const auto default_ = name.get<xjson::Document::Value>("default");
+                                        const auto macro = name.get<xjson::Document::Value>("macro");
+
+                                        if (false == default_ || false == macro)
+                                        {
+                                            return false;
+                                        }
                                     }
                                 }
                             }
@@ -376,6 +412,7 @@ int main(int argc, char* argv[])
     }
 
     UniversalDeviceDescriptor udd;
+
     const auto json_root = json_document.get_root<xjson::Document::Object>();
 
     udd.version = json_root.get<xjson::Document::Value>("version");
@@ -383,6 +420,7 @@ int main(int argc, char* argv[])
     udd.mcu = UniversalDeviceDescriptor::MCU { json_root.get<xjson::Document::Object>("mcu") };
 
     const auto buses_node = json_root.get<xjson::Document::Array>("buses");
+
     for (std::size_t bus_index = 0u; bus_index < buses_node.elements_count; bus_index++)
     {
         const auto bus_node = buses_node.get<xjson::Document::Object>(bus_index);
@@ -432,16 +470,20 @@ int main(int argc, char* argv[])
             for (std::size_t register_index = 0u; register_index < registers_node.elements_count; register_index++)
             {
                 const auto register_node = registers_node.get<xjson::Document::Object>(register_index);
-                const auto fields_node = register_node.get<xjson::Document::Array>("fields");
+                const auto fields_node = register_node.get<xjson::Document::Object>("fields");
 
                 UniversalDeviceDescriptor::Bus::Peripheral::Register reg(register_node);
 
-                for (std::size_t field_index = 0u; field_index < fields_node.elements_count; field_index++)
-                {
-                    const auto field_node = fields_node.get<xjson::Document::Object>(field_index);
-                    const auto enums_node = field_node.get<xjson::Document::Array>("enums");
+                const auto linear_fields_node = fields_node.get<xjson::Document::Array>("linear");
+                const auto looped_field_node = fields_node.get<xjson::Document::Object>("looped");
 
-                    UniversalDeviceDescriptor::Bus::Peripheral::Register::Field field(field_node);
+                for (std::size_t linear_field_index = 0u; linear_field_index < linear_fields_node.elements_count; linear_field_index++)
+                {
+                    const auto linear_field_node = linear_fields_node.get<xjson::Document::Object>(linear_field_index);
+
+                    UniversalDeviceDescriptor::Bus::Peripheral::Register::Field field(linear_field_node);
+
+                    const auto enums_node = linear_field_node.get<xjson::Document::Array>("enums");
 
                     for (std::size_t enum_index = 0u; enum_index < enums_node.elements_count; enum_index++)
                     {
@@ -451,12 +493,83 @@ int main(int argc, char* argv[])
                         field.enums.emplace_back(en);
                     }
 
-                    reg.fields.emplace_back(field);
+                    if ("ro" == field.access)
+                    {
+                        if (true == field.enums.empty() && 1u == field.width)
+                        {
+                            reg.linear.ro.flags.push_back(field);
+                        }
+                        else if (true == field.enums.empty() && field.width > 1u)
+                        {
+                            reg.linear.ro.bitfields.push_back(field);
+                        }
+                        else if (false == field.enums.empty())
+                        {
+                            reg.linear.ro.enums.push_back(field);
+                        }
+                    }
+                    if ("wo" == field.access)
+                    {
+                        if (true == field.enums.empty() && 1u == field.width)
+                        {
+                            reg.linear.wo.flags.push_back(field);
+                        }
+                        else if (true == field.enums.empty() && field.width > 1u)
+                        {
+                            reg.linear.wo.bitfields.push_back(field);
+                        }
+                        else if (false == field.enums.empty())
+                        {
+                            reg.linear.wo.enums.push_back(field);
+                        }
+                    }
+                    if ("rw" == field.access)
+                    {
+                        if (true == field.enums.empty() && 1u == field.width)
+                        {
+                            reg.linear.rw.flags.push_back(field);
+                        }
+                        else if (true == field.enums.empty() && field.width > 1u)
+                        {
+                            reg.linear.rw.bitfields.push_back(field);
+                        }
+                        else if (false == field.enums.empty())
+                        {
+                            reg.linear.rw.enums.push_back(field);
+                        }
+                    }
+                }
+
+                if (looped_field_node.fields_count > 0u)
+                {
+                    const auto enums_node = looped_field_node.get<xjson::Document::Array>("enums");
+
+                    UniversalDeviceDescriptor::Bus::Peripheral::Register::Looped looped_register(looped_field_node);
+
+                    for (std::size_t enum_index = 0u; enum_index < enums_node.elements_count; enum_index++)
+                    {
+                        const auto enum_node = enums_node.get<xjson::Document::Object>(enum_index);
+
+                        UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Enum en(enum_node);
+                        looped_register.enums.emplace_back(en);
+                    }
+
+                    reg.looped = looped_register;
                 }
 
                 peripheral.registers.emplace_back(reg);
             }
 
+            std::size_t looped_registers_count = 0u;
+            for (const auto& reg : peripheral.registers)
+            {
+                if (0u != reg.looped.count)
+                {
+                    looped_registers_count++;
+                }
+            }
+
+            peripheral.indexed = looped_registers_count == peripheral.registers.size();
             bus.peripherals.emplace_back(peripheral);
         }
 
@@ -465,7 +578,7 @@ int main(int argc, char* argv[])
 
     // generating hpp file
     char hpp_file_name[_MAX_PATH] = { 0 };
-    *std::format_to(hpp_file_name, "{}.hpp", udd_file_name.substr(0, udd_file_name.find('.'))) = '\0';
+    *std::format_to(hpp_file_name, "{}.hpp", udd_file_name.substr(0, udd_file_name.find(".json"))) = '\0';
 
     FILE* p_file = nullptr;
     errno_t ret = fopen_s(&p_file, hpp_file_name, "wb");
@@ -482,1538 +595,1199 @@ int main(int argc, char* argv[])
 
     std::vector<HPPPeripheral> hpp_peripherals;
 
-    std::print(p_file, "#pragma once\n\n");
-    std::print(p_file, "{}\n", r::eula);
-    std::print(p_file, "// Generation date: {}\n", local_time);
-    std::print(p_file, "// Generator version: {}.{}.{}\n", generator_version.major, generator_version.minor, generator_version.path);
-    std::print(p_file, "// UDD version: {}\n\n", udd.version);
+    std::println(p_file, "#pragma once\n");
+    std::println(p_file, "{}", r::eula);
+    std::println(p_file, "// Generation date: {}", local_time);
+    std::println(p_file, "// Generator version: {}.{}.{}", generator_version.major, generator_version.minor, generator_version.path);
+    std::println(p_file, "// UDD version: {}\n", udd.version);
 
-    std::print(p_file, "// std\n");
-    std::print(p_file, "#include <cstdint>\n");
-    std::print(p_file, "#include <type_traits>\n\n");
-    std::print(p_file, "namespace {} {{\n", peripherial_namespace);
-    std::print(p_file, "{}\n", r::non_constructible_class);
-    std::print(p_file, "{}\n", r::bit_functions);
-    std::print(p_file, "}}\n\n");
-    std::print(p_file, "namespace {} {{\n", peripherial_namespace);
+    std::println(p_file, "// std");
+    std::println(p_file, "#include <cstdint>");
+    std::println(p_file, "#include <type_traits>\n");
+    std::println(p_file, "namespace {} {{\n", peripherial_namespace);
+    std::println(p_file, "{}", r::non_constructible_class);
+    std::println(p_file, "{}", r::bit_functions);
+    std::println(p_file, "}}\n");
+    std::println(p_file, "namespace {} {{\n", peripherial_namespace); // namespace begin
+
+    auto get_internal_storage_type = [](std::size_t width_a) -> std::string_view {
+        if (1u == width_a)
+        {
+            return "std::uint8_t";
+        }
+        if (2u == width_a)
+        {
+            return "std::uint16_t";
+        }
+        if (4u == width_a)
+        {
+            return "std::uint32_t";
+        }
+        if (8u == width_a)
+        {
+            return "std::uint64_t";
+        }
+
+        return "";
+    };
+
+    enum Access : std::uint32_t
+    {
+        read = 0x1u,
+        write = 0x2u
+    };
+
+    auto write_ = [get_internal_storage_type](const UniversalDeviceDescriptor::Bus::Peripheral::Register::Linear::Fields& fields_a,
+                                              std::string_view register_name_a,
+                                              std::uint32_t acccess_a,
+                                              std::uint32_t register_width_a,
+                                              FILE* p_file_a) {
+        std::string_view access_string[] = { "", "RO", "WO", "RW" };
+
+        if (false == fields_a.flags.empty() || false == fields_a.bitfields.empty() || false == fields_a.enums.empty())
+        {
+            if (register_width_a <= 4u)
+            {
+                std::println(p_file_a, "enum class {0}Data : {1};", access_string[acccess_a], get_internal_storage_type(register_width_a));
+            }
+        }
+
+        // flags
+        if (false == fields_a.flags.empty())
+        {
+            std::println(p_file_a, "enum class {0}Flag : {1}", access_string[acccess_a], get_internal_storage_type(register_width_a));
+            std::println(p_file_a, "{{");
+            for (const auto& flag : fields_a.flags)
+            {
+                std::println(p_file_a,
+                             "{0} = 1u << {1}u{2} // {3} ({4})",
+                             flag.name.default_,
+                             flag.offset,
+                             &flag != &(fields_a.flags.back()) ? "," : "",
+                             flag.description,
+                             access_string[acccess_a]);
+            }
+            std::println(p_file_a, "}};");
+
+            if (Access::read != acccess_a)
+            {
+                std::println(p_file_a, "{0}& operator = ({1}Flag data_a)", register_name_a, access_string[acccess_a]);
+                std::println(p_file_a, "{{");
+                if (register_width_a <= 4u)
+                {
+                    std::println(p_file_a,
+                                 "this->data = static_cast<Data>((static_cast<{0}>(this->data) & ~write_mask) | static_cast<{0}>(data_a));",
+                                 get_internal_storage_type(register_width_a));
+                }
+                else
+                {
+                    std::println(p_file_a, "// TODO: implementation");
+                }
+                std::println(p_file_a, "return *this;");
+                std::println(p_file_a, "}}");
+            }
+        }
+
+        // enums
+        if (false == fields_a.enums.empty())
+        {
+            for (const auto& en : fields_a.enums)
+            {
+                std::println(p_file_a, "enum class {0} : {1}", en.name.default_, get_internal_storage_type(register_width_a));
+                std::println(p_file_a, "{{");
+                for (const auto& flag : en.enums)
+                {
+                    std::println(p_file_a, "{0} = {1}u{2} // {3}", flag.name.default_, flag.value, &flag != &(en.enums.back()) ? "," : "", flag.description);
+                }
+                std::println(p_file_a, "}};");
+            }
+
+            if (Access::read != acccess_a)
+            {
+                for (const auto& en : fields_a.enums)
+                {
+                    std::println(p_file_a, "{0}& operator = ({1} data_a)", register_name_a, en.name.default_);
+                    std::println(p_file_a, "{{");
+                    if (register_width_a <= 4u)
+                    {
+                        std::println(p_file_a,
+                                     "this->data = static_cast<Data>((static_cast<{0}>(this->data) & ~write_mask) | static_cast<{0}>(data_a));",
+                                     get_internal_storage_type(register_width_a));
+                    }
+                    else
+                    {
+                        std::println(p_file_a, "// TODO: implementation");
+                    }
+                    std::println(p_file_a, "return *this;");
+                    std::println(p_file_a, "}}");
+                }
+            }
+        }
+
+        // bitfields
+        if (false == fields_a.bitfields.empty())
+        {
+            for (const auto& bitfield : fields_a.bitfields)
+            {
+                std::println(p_file_a, "struct {0}", bitfield.name.default_);
+                std::println(p_file_a, "{{");
+                if (Access::read != acccess_a)
+                {
+                    std::println(p_file_a, "{0}({1} data_a)", bitfield.name.default_, get_internal_storage_type(register_width_a));
+                    if (register_width_a <= 4u)
+                    {
+                        std::println(p_file_a,
+                                     ": data(static_cast<{0}Data>((data_a & {2}u) << {1}u))",
+                                     access_string[acccess_a],
+                                     bitfield.offset,
+                                     get_bitmask(bitfield.width));
+                    }
+                    else
+                    {
+                        std::println(p_file_a, "// TODO: implementation");
+                    }
+
+                    std::println(p_file_a, "{{");
+                    std::println(p_file_a, "}}");
+                }
+                std::println(p_file_a, "operator {0}Data() const", access_string[acccess_a]);
+                std::println(p_file_a, "{{");
+                if (register_width_a <= 4u)
+                {
+                    std::println(p_file_a, "return this->data;");
+                }
+                else
+                {
+                    std::println(p_file_a, "// TODO: implementation");
+                }
+                std::println(p_file_a, "}}");
+                std::println(p_file_a, "private:");
+                std::println(p_file_a, "{0}Data data;", access_string[acccess_a]);
+                std::println(p_file_a, "}};");
+            }
+
+            if (Access::read != acccess_a)
+            {
+                for (const auto& bitfield : fields_a.bitfields)
+                {
+                    std::println(p_file_a, "{0}& operator = ({1} data_a)", register_name_a, bitfield.name.default_);
+                    std::println(p_file_a, "{{");
+                    if (register_width_a <= 4u)
+                    {
+                        std::println(p_file_a,
+                                     "this->data = static_cast<Data>((static_cast<{0}>(this->data) & ~write_mask) | "
+                                     "static_cast<{0}>(static_cast<{1}Data>(data_a)));",
+                                     get_internal_storage_type(register_width_a),
+                                     access_string[acccess_a]);
+                    }
+                    else
+                    {
+                        std::println(p_file_a, "// TODO: implementation");
+                    }
+                    std::println(p_file_a, "return *this;");
+                    std::println(p_file_a, "}}");
+                }
+            }
+        }
+
+        if (false == fields_a.flags.empty())
+        {
+            std::println(p_file_a, "using enum {0}Flag;", access_string[acccess_a]);
+        }
+    };
+    auto get_mask = [](const UniversalDeviceDescriptor::Bus::Peripheral::Register::Linear::Fields& fields_a) -> std::uint32_t {
+        std::uint32_t ret = 0x0u;
+
+        for (const auto& field : fields_a.flags)
+        {
+            ret = ret | (1u << field.offset);
+        }
+        for (const auto& field : fields_a.enums)
+        {
+            for (const auto& en : field.enums)
+            {
+                ret = ret | (en.value << field.offset);
+            }
+        }
+        for (const auto& field : fields_a.bitfields)
+        {
+            ret = ret | (get_bitmask(field.width) << field.offset);
+        }
+
+        return ret;
+    };
 
     for (const auto& bus : udd.buses)
     {
         for (const auto& peripheral : bus.peripherals)
         {
-            HPPPeripheral hpp_peripheral { .name = peripheral.name, .description = peripheral.description };
+            std::println(p_file, "// {0}", peripheral.description);
+            std::println(p_file, "struct {0} : private non_constructible", peripheral.name); // register begin
+            std::println(p_file, "{{");
+
+            for (const auto& instance : peripheral.instances)
+            {
+                std::print(p_file, "#if defined ");
+                for (const auto& variant : instance.variants)
+                {
+                    std::print(p_file, "{0} {1} ", variant, &variant != &(instance.variants.back()) ? "||" : "\n");
+                }
+
+                if (true == instance.pins.empty())
+                {
+                    std::println(p_file, "enum class {0} : std::uint32_t;", instance.name.default_);
+                }
+                else
+                {
+                    std::println(p_file, "enum class {0} : std::uint32_t", instance.name.default_);
+                    std::println(p_file, "{{");
+                    for (const auto& pin : instance.pins)
+                    {
+                        std::print(p_file, "#if defined ");
+                        for (const auto& variant : pin.variants)
+                        {
+                            std::print(p_file, "{0} {1} ", variant, &variant != &(pin.variants.back()) ? "||" : "\n");
+                        }
+
+                        std::println(p_file, "{} = {}u{}", pin.name.default_, pin.value, &pin != &(instance.pins.back()) ? "," : "");
+
+                        std::println(p_file, "#endif");
+                    }
+                    std::println(p_file, "}};");
+                }
+
+                std::println(p_file, "#endif");
+            }
+
             for (const auto& reg : peripheral.registers)
             {
-                HPPPeripheral::Register hpp_register;
+                std::println(p_file, "// {0}", reg.description);
+                std::println(p_file, "struct {0}", reg.name);
+                std::println(p_file, "{{");
 
-                hpp_register.description = reg.description;
-                hpp_register.name = reg.name;
-                hpp_register.indexed = 1u == reg.fields.size() && true == reg.fields[0].indexed;
-                hpp_register.width = reg.width;
-                hpp_register.offset = reg.offset;
-
-                for (const auto& field : reg.fields)
+                if (reg.width <= 4u)
                 {
-                    if ("ro" == field.access)
+                    std::println(p_file, "enum class Data : {0};", get_internal_storage_type(reg.width));
+                }
+                else
+                {
+                    // combined register
+                    std::println(p_file, "struct Data");
+                    std::println(p_file, "{{");
+                    for (std::size_t i = 0; i < reg.width; i += 4)
                     {
-                        if (false == field.enums.empty())
+                        std::println(p_file, "volatile std::uint32_t r{0};", i / 4u);
+                    }
+                    std::println(p_file, "}};");
+                }
+
+                // looped register only
+                if (0u != reg.looped.count)
+                {
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "enum class {0}Data : {1};", to_upper(reg.looped.access), get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "struct {0}Data", to_upper(reg.looped.access));
+                        std::println(p_file, "{{");
+                        for (std::size_t i = 0; i < reg.width; i += 4)
                         {
-                            HPPPeripheral::Register::Enum hpp_enum { .name = field.name.default_,
-                                                                     .macro = field.name.macro,
-                                                                     .description = field.description,
-                                                                     .width = field.width,
-                                                                     .offset = field.offset };
-
-                            for (const auto& en : field.enums)
-                            {
-                                hpp_enum.values.push_back(
-                                    HPPPeripheral::Register::Enum::Value { .name = en.name.default_, .macro = en.name.macro, .value = en.value });
-                            }
-
-                            hpp_register.ro.enums.push_back(hpp_enum);
+                            std::println(p_file, "volatile std::uint32_t r{0};", i / 4u);
                         }
-                        else
+                        std::println(p_file, "}};");
+                    }
+                    std::println(p_file, "enum class {0}LoopedFlags : {1}", to_upper(reg.looped.access), get_internal_storage_type(reg.width));
+                    std::println(p_file, "{{");
+                    for (const auto& en : reg.looped.enums)
+                    {
+                        std::println(p_file, "{0} = {1}{2} // {3}", en.name.default_, en.value, &en != &(reg.looped.enums.back()) ? "," : "", en.description);
+                    }
+                    std::println(p_file, "}};");
+                    std::println(p_file, "using enum {0}LoopedFlags;", to_upper(reg.looped.access));
+                }
+
+                std::uint32_t read_mask = 0x0u;
+                std::uint32_t write_mask = 0x0u;
+
+                // read only linear fields
+                if (false == reg.linear.ro.is_empty())
+                {
+                    std::println(p_file, "// read only");
+                    write_(reg.linear.ro, reg.name, Access::read, reg.width, p_file);
+
+                    if (false == reg.linear.wo.is_empty() || false == reg.linear.rw.is_empty())
+                    {
+                        std::print(p_file, "\n");
+                    }
+
+                    read_mask = read_mask | get_mask(reg.linear.wo);
+                }
+                // write only linear fields
+                if (false == reg.linear.wo.is_empty())
+                {
+                    std::println(p_file, "// write only");
+                    write_(reg.linear.wo, reg.name, Access::write, reg.width, p_file);
+
+                    if (false == reg.linear.rw.is_empty())
+                    {
+                        std::print(p_file, "\n");
+                    }
+
+                    write_mask = write_mask | get_mask(reg.linear.wo);
+
+                    std::println(p_file, "{0}& operator = (WOData data_a)", reg.name);
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                                     "this->data = static_cast<Data>((static_cast<{0}>(this->data) & ~write_mask) | static_cast<{0}>(data_a));",
+                                     get_internal_storage_type(reg.width));
+                        std::println(p_file, "return *this;");
+                    }
+                    std::println(p_file, "}}");
+                }
+                // read write linear fields
+                if (false == reg.linear.rw.is_empty())
+                {
+                    std::println(p_file, "// read write");
+                    write_(reg.linear.rw, reg.name, Access::read | Access::write, reg.width, p_file);
+
+                    read_mask = read_mask | get_mask(reg.linear.rw);
+                    write_mask = write_mask | get_mask(reg.linear.rw);
+
+                    std::println(p_file, "{0}& operator = (RWData data_a)", reg.name);
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                                     "this->data = static_cast<Data>((static_cast<{0}>(this->data) & ~write_mask) | static_cast<{0}>(data_a));",
+                                     get_internal_storage_type(reg.width));
+                        std::println(p_file, "return *this;");
+                    }
+                    std::println(p_file, "}}");
+                }
+
+                if (0x0u != read_mask || 0x0u != write_mask)
+                {
+                    std::print(p_file, "\n");
+
+                    if (0x0u != read_mask)
+                    {
+                        std::println(p_file, "static constexpr {0} read_mask = 0x{1:X}u;", get_internal_storage_type(reg.width), read_mask);
+                    }
+                    if (0x0u != write_mask)
+                    {
+                        std::println(p_file, "static constexpr {0} write_mask = 0x{1:X}u;", get_internal_storage_type(reg.width), write_mask);
+                    }
+
+                    std::print(p_file, "\n");
+                }
+
+                if (false == reg.linear.ro.is_empty() || "ro" == reg.looped.access)
+                {
+                    std::println(p_file, "template<typename T> static constexpr bool is_ro_field_v = false;");
+                }
+                if (false == reg.linear.wo.is_empty() || "wo" == reg.looped.access)
+                {
+                    std::println(p_file, "template<typename T> static constexpr bool is_wo_field_v = false;");
+                }
+                if (false == reg.linear.rw.is_empty() || "rw" == reg.looped.access)
+                {
+                    std::println(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;");
+                }
+
+                std::println(p_file, "private:");
+                std::println(p_file, "{0} Data data;\n", reg.width <= 4u ? "volatile" : "");
+                std::println(p_file, "}};"); // register end
+            }
+
+            if (true == peripheral.indexed)
+            {
+            }
+            else
+            {
+            }
+
+            std::print(p_file, "\n");
+            std::println(p_file, "struct Peripheral");
+            std::println(p_file, "{{");
+            for (const auto& reg : peripheral.registers)
+            {
+                std::println(p_file, "{0} {1}; // {2}", reg.name, to_lower(reg.name), reg.description);
+            }
+            std::println(p_file, "}};");
+
+            std::println(p_file, "}};\n");
+        }
+    }
+
+    std::print(p_file, "}}\n\n"); // namespace end
+
+    for (const auto& bus : udd.buses)
+    {
+        for (const auto& peripheral : bus.peripherals)
+        {
+            for (const auto& reg : peripheral.registers)
+            {
+                // write only
+                if (false == reg.linear.wo.is_empty() || "wo" == reg.looped.access)
+                {
+                    std::println(p_file,
+                                 "template<typename Field> concept {0}_{1}_WOField = {2}::{0}::{1}::is_wo_field_v<Field>;",
+                                 peripheral.name,
+                                 reg.name,
+                                 peripherial_namespace);
+
+                    std::println(p_file,
+                                 "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::WOData> = true;",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name);
+
+                    if (false == reg.linear.wo.flags.empty())
+                    {
+                        std::println(p_file,
+                                     "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::WOFlag> = true;",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                    }
+                    if (false == reg.linear.wo.enums.empty())
+                    {
+                        for (const auto& en : reg.linear.wo.enums)
                         {
-                            if ("1" == field.width)
-                            {
-                                hpp_register.ro.flags.push_back(HPPPeripheral::Register::Flag {
-                                    .name = field.name.default_, .macro = field.name.macro, .description = field.description, .offset = field.offset });
-                            }
-                            else
-                            {
-                                hpp_register.ro.ranges.push_back(HPPPeripheral::Register::Range { .name = field.name.default_,
-                                                                                                  .macro = field.name.macro,
-                                                                                                  .description = field.description,
-                                                                                                  .offset = field.offset,
-                                                                                                  .width = field.width });
-                            }
+                            std::println(p_file,
+                                         "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::{3}> = true;",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         en.name.default_);
                         }
                     }
 
-                    if ("wo" == field.access)
+                    std::println(p_file,
+                                 "inline {3} auto operator | ({0}::{1}::{2}::WOData left_a, {0}::{1}::{2}::WOData right_a)",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
                     {
-                        if (false == field.enums.empty())
-                        {
-                            HPPPeripheral::Register::Enum hpp_enum { .name = field.name.default_,
-                                                                     .macro = field.name.macro,
-                                                                     .description = field.description,
-                                                                     .width = field.width,
-                                                                     .offset = field.offset };
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::WOData>(static_cast<{3}>(left_a) | static_cast<{3}>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                }
 
-                            for (const auto& en : field.enums)
-                            {
-                                hpp_enum.values.push_back(
-                                    HPPPeripheral::Register::Enum::Value { .name = en.name.default_, .macro = en.name.macro, .value = en.value });
-                            }
+                // read only
+                if (false == reg.linear.ro.is_empty() || "ro" == reg.looped.access)
+                {
+                    std::println(p_file,
+                                 "template<typename Field> concept {0}_{1}_ROField = {2}::{0}::{1}::is_ro_field_v<Field>;",
+                                 peripheral.name,
+                                 reg.name,
+                                 peripherial_namespace);
 
-                            hpp_register.wo.enums.push_back(hpp_enum);
-                        }
-                        else
+                    std::println(p_file,
+                                 "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::ROData> = true;",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name);
+
+                    if (false == reg.linear.ro.flags.empty())
+                    {
+                        std::println(p_file,
+                                     "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::ROFlag> = true;",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                    }
+                    if (false == reg.linear.ro.enums.empty())
+                    {
+                        for (const auto& en : reg.linear.ro.enums)
                         {
-                            if ("1" == field.width)
-                            {
-                                hpp_register.wo.flags.push_back(HPPPeripheral::Register::Flag {
-                                    .name = field.name.default_, .macro = field.name.macro, .description = field.description, .offset = field.offset });
-                            }
-                            else
-                            {
-                                hpp_register.wo.ranges.push_back(HPPPeripheral::Register::Range { .name = field.name.default_,
-                                                                                                  .macro = field.name.macro,
-                                                                                                  .description = field.description,
-                                                                                                  .offset = field.offset,
-                                                                                                  .width = field.width });
-                            }
+                            std::println(p_file,
+                                         "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         en.name.default_);
                         }
                     }
 
-                    if ("rw" == field.access)
+                    std::println(p_file,
+                                 "inline {3} auto operator | ({0}::{1}::{2}::ROData left_a, {0}::{1}::{2}::ROData right_a)",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
                     {
-                        if (false == field.enums.empty())
-                        {
-                            HPPPeripheral::Register::Enum hpp_enum { .name = field.name.default_,
-                                                                     .macro = field.name.macro,
-                                                                     .description = field.description,
-                                                                     .width = field.width,
-                                                                     .offset = field.offset };
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::ROData>(static_cast<{3}>(left_a) | static_cast<{3}>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                }
 
-                            for (const auto& en : field.enums)
-                            {
-                                hpp_enum.values.push_back(HPPPeripheral::Register::Enum::Value {
-                                    .name = en.name.default_, .macro = en.name.macro, .description = en.description, .value = en.value });
-                            }
+                // read write
+                if (false == reg.linear.rw.is_empty() || "rw" == reg.looped.access)
+                {
+                    std::println(p_file,
+                                 "template<typename Field> concept {0}_{1}_RWField = {2}::{0}::{1}::is_rw_field_v<Field>;",
+                                 peripheral.name,
+                                 reg.name,
+                                 peripherial_namespace);
 
-                            hpp_register.rw.enums.push_back(hpp_enum);
-                        }
-                        else
+                    std::println(p_file,
+                                 "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::RWData> = true;",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name);
+
+                    if (false == reg.linear.rw.flags.empty())
+                    {
+                        std::println(p_file,
+                                     "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::RWFlag> = true;",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                    }
+                    if (false == reg.linear.rw.enums.empty())
+                    {
+                        for (const auto& en : reg.linear.rw.enums)
                         {
-                            if ("1" == field.width)
-                            {
-                                hpp_register.rw.flags.push_back(HPPPeripheral::Register::Flag {
-                                    .name = field.name.default_, .macro = field.name.macro, .description = field.description, .offset = field.offset });
-                            }
-                            else
-                            {
-                                hpp_register.rw.ranges.push_back(HPPPeripheral::Register::Range { .name = field.name.default_,
-                                                                                                  .macro = field.name.macro,
-                                                                                                  .description = field.description,
-                                                                                                  .offset = field.offset,
-                                                                                                  .width = field.width });
-                            }
+                            std::println(p_file,
+                                         "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::{3}> = true;",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         en.name.default_);
                         }
+                    }
+
+                    // operators
+                    std::println(p_file,
+                                 "inline {3} auto operator | ({0}::{1}::{2}::RWData left_a, {0}::{1}::{2}::RWData right_a)",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::RWData>(static_cast<{3}>(left_a) | static_cast<{3}>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                                 "inline {3} auto operator & ({0}::{1}::{2}::RWData left_a, {0}::{1}::{2}::RWData right_a)",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::RWData>(static_cast<{3}>(left_a) & static_cast<{3}>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                                 "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> requires(false == std::is_same_v<Left, Right>) inline {2} auto "
+                                 "operator == (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) == static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                                 "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> requires(false == std::is_same_v<Left, Right>) inline {2} auto "
+                                 "operator != (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) != static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                                 "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline {2} auto operator | (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::RWData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::RWData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l | r;");
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                                 "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline {2} auto operator & (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::RWData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::RWData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l & r;");
+                    std::println(p_file, "}}");
+                }
+
+                // mixed operators
+                if ((false == reg.linear.ro.is_empty() || "ro" == reg.looped.access) && (false == reg.linear.rw.is_empty() || "rw" == reg.looped.access))
+                {
+                    std::println(p_file, "// mixed operators (ro / rw)");
+                    std::println(p_file,
+                                 "inline {3} auto operator | ({0}::{1}::{2}::ROData left_a, {0}::{1}::{2}::RWData right_a)",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::ROData>(static_cast<{3}>(left_a) | static_cast<{3}>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                                 "inline {3} auto operator | ({0}::{1}::{2}::RWData left_a, {0}::{1}::{2}::ROData right_a)",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::ROData>(static_cast<{3}>(left_a) | static_cast<{3}>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                                 "inline {3} auto operator & ({0}::{1}::{2}::ROData left_a, {0}::{1}::{2}::RWData right_a)",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::ROData>(static_cast<{3}>(left_a) & static_cast<{3}>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                                 "inline {3} auto operator & ({0}::{1}::{2}::RWData left_a, {0}::{1}::{2}::ROData right_a)",
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::ROData>(static_cast<{3}>(left_a) & static_cast<{3}>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                                 "template<{0}_{1}_ROField Left, {0}_{1}_RWField Right> inline {2} auto operator | (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::ROData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::RWData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l | r;");
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                                 "template<{0}_{1}_RWField Left, {0}_{1}_ROField Right> inline {2} auto operator | (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::RWData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::ROData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l | r;");
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                                 "template<{0}_{1}_ROField Left, {0}_{1}_RWField Right> inline {2} auto operator & (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::ROData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::RWData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l & r;");
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                                 "template<{0}_{1}_RWField Left, {0}_{1}_ROField Right> inline {2} auto operator & (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::RWData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::ROData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l & r;");
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                                 "template<{0}_{1}_ROField Left, {0}_{1}_RWField Right> inline {2} auto operator == (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) == static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                                 "template<{0}_{1}_RWField Left, {0}_{1}_ROField Right> inline {2} auto operator == (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) == static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                                 "template<{0}_{1}_ROField Left, {0}_{1}_RWField Right> inline {2} auto operator != (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) != static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                                 "template<{0}_{1}_RWField Left, {0}_{1}_ROField Right> inline {2} auto operator != (Left left_a, Right right_a)",
+                                 peripheral.name,
+                                 reg.name,
+                                 reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) != static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                }
+                if ((false == reg.linear.wo.is_empty() || "wo" == reg.looped.access) && (false == reg.linear.rw.is_empty() || "rw" == reg.looped.access))
+                {
+                    std::println(p_file, "// mixed operators (wo / rw)");
+                    std::println(p_file,
+                        "inline {3} auto operator | ({0}::{1}::{2}::WOData left_a, {0}::{1}::{2}::RWData right_a)",
+                        peripherial_namespace,
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                            "return static_cast<{0}::{1}::{2}::WOData>(static_cast<{3}>(left_a) | static_cast<{3}>(right_a));",
+                            peripherial_namespace,
+                            peripheral.name,
+                            reg.name,
+                            get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                        "inline {3} auto operator | ({0}::{1}::{2}::RWData left_a, {0}::{1}::{2}::WOData right_a)",
+                        peripherial_namespace,
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                            "return static_cast<{0}::{1}::{2}::WOData>(static_cast<{3}>(left_a) | static_cast<{3}>(right_a));",
+                            peripherial_namespace,
+                            peripheral.name,
+                            reg.name,
+                            get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                        "inline {3} auto operator & ({0}::{1}::{2}::WOData left_a, {0}::{1}::{2}::RWData right_a)",
+                        peripherial_namespace,
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                            "return static_cast<{0}::{1}::{2}::WOData>(static_cast<{3}>(left_a) & static_cast<{3}>(right_a));",
+                            peripherial_namespace,
+                            peripheral.name,
+                            reg.name,
+                            get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                        "inline {3} auto operator & ({0}::{1}::{2}::RWData left_a, {0}::{1}::{2}::WOData right_a)",
+                        peripherial_namespace,
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file,
+                            "return static_cast<{0}::{1}::{2}::WOData>(static_cast<{3}>(left_a) & static_cast<{3}>(right_a));",
+                            peripherial_namespace,
+                            peripheral.name,
+                            reg.name,
+                            get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                        "template<{0}_{1}_WOField Left, {0}_{1}_RWField Right> inline {2} auto operator | (Left left_a, Right right_a)",
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::WOData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::RWData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l | r;");
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                        "template<{0}_{1}_RWField Left, {0}_{1}_WOField Right> inline {2} auto operator | (Left left_a, Right right_a)",
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::RWData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::WOData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l | r;");
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                        "template<{0}_{1}_WOField Left, {0}_{1}_RWField Right> inline {2} auto operator & (Left left_a, Right right_a)",
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::WOData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::RWData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l & r;");
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                        "template<{0}_{1}_RWField Left, {0}_{1}_WOField Right> inline {2} auto operator & (Left left_a, Right right_a)",
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    std::println(p_file, "const auto l = static_cast<{0}::{1}::{2}::RWData>(left_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "const auto r = static_cast<{0}::{1}::{2}::WOData>(right_a);", peripherial_namespace, peripheral.name, reg.name);
+                    std::println(p_file, "return l & r;");
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                        "template<{0}_{1}_WOField Left, {0}_{1}_RWField Right> inline {2} auto operator == (Left left_a, Right right_a)",
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) == static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                        "template<{0}_{1}_RWField Left, {0}_{1}_WOField Right> inline {2} auto operator == (Left left_a, Right right_a)",
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) == static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+
+                    std::println(p_file,
+                        "template<{0}_{1}_WOField Left, {0}_{1}_RWField Right> inline {2} auto operator != (Left left_a, Right right_a)",
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) != static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                    std::println(p_file,
+                        "template<{0}_{1}_RWField Left, {0}_{1}_WOField Right> inline {2} auto operator != (Left left_a, Right right_a)",
+                        peripheral.name,
+                        reg.name,
+                        reg.width <= 4u ? "constexpr" : "");
+                    std::println(p_file, "{{");
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "return static_cast<{0}>(left_a) != static_cast<{0}>(right_a);", get_internal_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "// TODO: implementation");
+                    }
+                    std::println(p_file, "}}");
+                }
+
+            }
+        }
+    }
+
+    for (const auto& bus : udd.buses)
+    {
+        for (const auto& peripheral : bus.peripherals)
+        {
+            for (const auto& reg : peripheral.registers)
+            {
+                for (const auto& flag : reg.linear.ro.flags)
+                {
+                    std::println(
+                        p_file, "#define {0} {1}::{2}::{3}::{4}", flag.name.macro, peripherial_namespace, peripheral.name, reg.name, flag.name.default_);
+                }
+                for (const auto& flag : reg.linear.ro.enums)
+                {
+                    for (const auto& en : flag.enums)
+                    {
+                        std::println(p_file,
+                                     "#define {0} {1}::{2}::{3}::{4}::{5}",
+                                     en.name.macro,
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     flag.name.default_,
+                                     en.name.default_);
                     }
                 }
-                hpp_peripheral.registers.emplace_back(hpp_register);
+                for (const auto& field : reg.linear.ro.bitfields)
+                {
+                    std::println(
+                        p_file, "#define {0} {1}::{2}::{3}::{4}", field.name.macro, peripherial_namespace, peripheral.name, reg.name, field.name.default_);
+                }
+
+                for (const auto& flag : reg.linear.wo.flags)
+                {
+                    std::println(
+                        p_file, "#define {0} {1}::{2}::{3}::{4}", flag.name.macro, peripherial_namespace, peripheral.name, reg.name, flag.name.default_);
+                }
+                for (const auto& flag : reg.linear.wo.enums)
+                {
+                    for (const auto& en : flag.enums)
+                    {
+                        std::println(p_file,
+                                     "#define {0} {1}::{2}::{3}::{4}::{5}",
+                                     en.name.macro,
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     flag.name.default_,
+                                     en.name.default_);
+                    }
+                }
+                for (const auto& field : reg.linear.wo.bitfields)
+                {
+                    std::println(
+                        p_file, "#define {0} {1}::{2}::{3}::{4}", field.name.macro, peripherial_namespace, peripheral.name, reg.name, field.name.default_);
+                }
+
+                for (const auto& flag : reg.linear.rw.flags)
+                {
+                    std::println(
+                        p_file, "#define {0} {1}::{2}::{3}::{4}", flag.name.macro, peripherial_namespace, peripheral.name, reg.name, flag.name.default_);
+                }
+                for (const auto& flag : reg.linear.rw.enums)
+                {
+                    for (const auto& en : flag.enums)
+                    {
+                        std::println(p_file,
+                                     "#define {0} {1}::{2}::{3}::{4}::{5}",
+                                     en.name.macro,
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     flag.name.default_,
+                                     en.name.default_);
+                    }
+                }
+                for (const auto& field : reg.linear.rw.bitfields)
+                {
+                    std::println(
+                        p_file, "#define {0} {1}::{2}::{3}::{4}", field.name.macro, peripherial_namespace, peripheral.name, reg.name, field.name.default_);
+                }
             }
 
             for (const auto& instance : peripheral.instances)
             {
-                HPPPeripheral::Instance hpp_instance;
-
-                hpp_instance.name = instance.name;
-                hpp_instance.variants = instance.variants;
-                hpp_instance.address.bus = bus.address;
-                hpp_instance.address.offset = instance.offset;
-
-                if (false == instance.pins.empty())
-                {
-                    for (const auto& pin : instance.pins)
-                    {
-                        hpp_instance.pins.emplace_back(
-                            HPPPeripheral::Instance::Pin { .name = pin.name.default_, .macro = pin.name.macro, .value = pin.value, .variants = pin.variants });
-                    }
-                }
-
-                hpp_peripheral.instances.emplace_back(hpp_instance);
-            }
-
-            std::uint32_t indexed_registers = 0u;
-            for (const auto& hpp_register : hpp_peripheral.registers)
-            {
-                if (true == hpp_register.indexed)
-                {
-                    indexed_registers++;
-                }
-            }
-
-            if (hpp_peripheral.registers.size() == indexed_registers)
-            {
-                hpp_peripheral.indexed = true;
-            }
-
-            hpp_peripherals.emplace_back(hpp_peripheral);
-        }
-    }
-
-    for (const auto& hpp_peripheral : hpp_peripherals)
-    {
-        std::print(p_file, "\n// {}\n", hpp_peripheral.description);
-        std::print(p_file, "struct {} : private non_constructible\n", hpp_peripheral.name);
-        std::print(p_file, "{{\n");
-
-        for (const auto& hpp_instance : hpp_peripheral.instances)
-        {
-            if (true == hpp_instance.pins.empty())
-            {
                 std::print(p_file, "#if defined ");
 
-                for (const auto& hpp_variant : hpp_instance.variants)
+                for (const auto& variant : instance.variants)
                 {
-                    std::print(p_file, "{} ", hpp_variant);
-
-                    if (&hpp_variant != &(hpp_instance.variants.back()))
-                    {
-                        std::print(p_file, "|| ");
-                    }
+                    std::print(p_file, "{} {} ", variant, &variant != &(instance.variants.back()) ? "||" : "\n");
                 }
+                std::println(p_file, "#define {0} {1}::{2}::{3}", instance.name.macro, peripherial_namespace, peripheral.name, instance.name.default_);
+                std::println(p_file, "#endif");
 
-                std::print(p_file, "\n");
-
-                std::print(p_file, "enum class {} : std::uint32_t;\n", hpp_instance.name);
-                std::print(p_file, "#endif\n");
-            }
-            else
-            {
-                std::print(p_file, "#if defined ");
-
-                for (const auto& hpp_variant : hpp_instance.variants)
-                {
-                    std::print(p_file, "{} ", hpp_variant);
-
-                    if (&hpp_variant != &(hpp_instance.variants.back()))
-                    {
-                        std::print(p_file, "|| ");
-                    }
-                }
-
-                std::print(p_file, "\n");
-
-                std::print(p_file, "enum class {} : std::uint32_t\n", hpp_instance.name);
-                std::print(p_file, "{{\n");
-                for (const auto& hpp_pin : hpp_instance.pins)
+                for (const auto& pin : instance.pins)
                 {
                     std::print(p_file, "#if defined ");
-
-                    for (const auto& hpp_variant : hpp_pin.variants)
+                    for (const auto& variant : pin.variants)
                     {
-                        std::print(p_file, "{} ", hpp_variant);
-
-                        if (&hpp_variant != &(hpp_pin.variants.back()))
-                        {
-                            std::print(p_file, "|| ");
-                        }
+                        std::print(p_file, "{} {} ", variant, &variant != &(pin.variants.back()) ? "||" : "\n");
                     }
 
-                    std::print(p_file, "\n");
-
-                    std::print(p_file, "{} = {}{}\n", hpp_pin.name, hpp_pin.value, &(hpp_pin) != &(hpp_instance.pins.back()) ? "," : "");
-                    std::print(p_file, "#endif\n");
-                }
-                std::print(p_file, "}};\n");
-                std::print(p_file, "#endif\n");
-            }
-        }
-
-        std::print(p_file, "\n");
-
-        for (const auto& hpp_register : hpp_peripheral.registers)
-        {
-            if (false == hpp_register.indexed)
-            {
-                std::print(p_file, "struct {}\n", hpp_register.name);
-                std::print(p_file, "{{\n");
-
-                std::print(p_file, "{}\n", r::declaration::default_storage);
-
-                if (false == hpp_register.wo.is_empty())
-                {
-                    std::print(p_file, "{}\n", r::declaration::write_only_storage);
-                }
-                if (false == hpp_register.ro.is_empty())
-                {
-                    std::print(p_file, "{}\n", r::declaration::read_only_storage);
-                }
-                if (false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "{}\n", r::declaration::read_write_storage);
-                }
-
-                if (false == hpp_register.wo.is_empty() || false == hpp_register.ro.is_empty() || false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "\n");
-                }
-
-                if (false == hpp_register.wo.flags.empty())
-                {
-                    std::print(p_file, "{}\n", r::declaration::write_only_flag);
-                    std::print(p_file, "{{\n");
-                    for (const auto& hpp_flag : hpp_register.wo.flags)
-                    {
-                        std::print(p_file,
-                                   "{} = 0x1u << {}u{} // {}\n",
-                                   hpp_flag.name,
-                                   hpp_flag.offset,
-                                   &hpp_flag != &hpp_register.wo.flags.back() ? "," : "",
-                                   hpp_flag.description);
-                    }
-                    std::print(p_file, "}};\n");
-                }
-                if (false == hpp_register.ro.flags.empty())
-                {
-                    std::print(p_file, "{}\n", r::declaration::read_only_flag);
-                    std::print(p_file, "{{\n");
-                    for (const auto& hpp_enum_field : hpp_register.ro.flags)
-                    {
-                        std::print(p_file,
-                                   "{} = 0x1u << {}u{} // {}\n",
-                                   hpp_enum_field.name,
-                                   hpp_enum_field.offset,
-                                   &hpp_enum_field != &hpp_register.ro.flags.back() ? "," : "",
-                                   hpp_enum_field.description);
-                    }
-
-                    std::print(p_file, "}};\n");
-                }
-                if (false == hpp_register.rw.flags.empty())
-                {
-                    std::print(p_file, "{}\n", r::declaration::read_write_flag);
-                    std::print(p_file, "{{\n");
-                    for (const auto& hpp_enum_field : hpp_register.rw.flags)
-                    {
-                        std::print(p_file,
-                                   "{} = 0x1u << {}u{} // {}\n",
-                                   hpp_enum_field.name,
-                                   hpp_enum_field.offset,
-                                   &hpp_enum_field != &hpp_register.rw.flags.back() ? "," : "",
-                                   hpp_enum_field.description);
-                    }
-
-                    std::print(p_file, "}};\n");
-                }
-
-                if (false == hpp_register.wo.flags.empty() || false == hpp_register.ro.flags.empty() || false == hpp_register.rw.flags.empty())
-                {
-                    std::print(p_file, "\n");
-                }
-
-                if (false == hpp_register.wo.enums.empty())
-                {
-                    for (const auto& hpp_enum : hpp_register.wo.enums)
-                    {
-                        std::print(p_file, "// {}\n", hpp_enum.description);
-                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_enum.name);
-                        std::print(p_file, "{{\n");
-                        for (const auto& hpp_enum_value : hpp_enum.values)
-                        {
-                            std::print(p_file,
-                                       "{} = {} << {}u{} // {}\n",
-                                       hpp_enum_value.name,
-                                       hpp_enum_value.value,
-                                       hpp_enum.offset,
-                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
-                                       hpp_enum.description);
-                        }
-                        std::print(p_file, "}};\n");
-                    }
-                }
-                if (false == hpp_register.ro.enums.empty())
-                {
-                    for (const auto& hpp_enum : hpp_register.ro.enums)
-                    {
-                        std::print(p_file, "// {}\n", hpp_enum.description);
-                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_enum.name);
-                        std::print(p_file, "{{\n");
-                        for (const auto& hpp_enum_value : hpp_enum.values)
-                        {
-                            std::print(p_file,
-                                       "{} = {} << {}u{} // {}\n",
-                                       hpp_enum_value.name,
-                                       hpp_enum_value.value,
-                                       hpp_enum.offset,
-                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
-                                       hpp_enum.description);
-                        }
-
-                        std::print(p_file, "}};\n");
-                    }
-                }
-                if (false == hpp_register.rw.enums.empty())
-                {
-                    for (const auto& hpp_enum : hpp_register.rw.enums)
-                    {
-                        std::print(p_file, "// {}\n", hpp_enum.description);
-                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_enum.name);
-                        std::print(p_file, "{{\n");
-                        for (const auto& hpp_enum_value : hpp_enum.values)
-                        {
-                            std::print(p_file,
-                                       "{} = {} << {}u{} // {}\n",
-                                       hpp_enum_value.name,
-                                       hpp_enum_value.value,
-                                       hpp_enum.offset,
-                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
-                                       hpp_enum.description);
-                        }
-
-                        std::print(p_file, "}};\n");
-                    }
-                }
-
-                if (false == hpp_register.wo.enums.empty() || false == hpp_register.ro.enums.empty() || false == hpp_register.rw.enums.empty())
-                {
-                    std::print(p_file, "\n");
-                }
-
-                if (false == hpp_register.wo.ranges.empty())
-                {
-                    for (const auto& hpp_range : hpp_register.wo.ranges)
-                    {
-                        std::print(p_file, "// {}\n", hpp_range.description);
-                        std::print(p_file, "struct {}\n", hpp_range.name);
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "{}(std::uint32_t value_a) : data(static_cast<WOData>((value_a & mask) << offset)){{}}", hpp_range.name);
-                        std::print(p_file, "static constexpr std::size_t offset = {}u;\n", hpp_range.offset);
-                        std::print(p_file, "static constexpr std::size_t width = {}u;\n", hpp_range.width);
-                        std::print(p_file, "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(hpp_range.width));
-                        std::print(p_file, "\n");
-                        r::x::write_only_conversion_operator(p_file);
-                        r::x::uint32_conversion_operator(p_file);
-                        std::print(p_file, "private:\n");
-                        std::print(p_file, "{} data;\n", r::type::write_only_storage);
-                        std::print(p_file, "}};\n");
-                    }
-                }
-                if (false == hpp_register.ro.ranges.empty())
-                {
-                    for (const auto& hpp_range : hpp_register.ro.ranges)
-                    {
-                        std::print(p_file, "// {}\n", hpp_range.description);
-                        std::print(p_file, "struct {}\n", hpp_range.name);
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "static constexpr std::size_t offset = {}u;\n", hpp_range.offset);
-                        std::print(p_file, "static constexpr std::size_t width = {}u;\n", hpp_range.width);
-                        std::print(p_file, "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(hpp_range.width));
-                        std::print(p_file, "\n");
-                        r::x::read_only_conversion_operator(p_file);
-                        r::x::uint32_conversion_operator(p_file);
-
-                        std::print(p_file, "private:\n");
-                        std::print(p_file, "{} data;\n", r::type::read_only_storage);
-                        std::print(p_file, "}};\n");
-                    }
-                }
-                if (false == hpp_register.rw.ranges.empty())
-                {
-                    for (const auto& hpp_range : hpp_register.rw.ranges)
-                    {
-                        std::print(p_file, "// {}\n", hpp_range.description);
-                        std::print(p_file, "struct {}\n", hpp_range.name);
-                        std::print(p_file, "{{\n");
-                        std::print(p_file, "{}(std::uint32_t value_a) : data(static_cast<RWData>((value_a & mask) << offset)){{}}", hpp_range.name);
-                        std::print(p_file, "static constexpr std::size_t offset = {}u;\n", hpp_range.offset);
-                        std::print(p_file, "static constexpr std::size_t width = {}u;\n", hpp_range.width);
-                        std::print(p_file, "static constexpr std::size_t mask = {}u;\n", get_hex_bitmask(hpp_range.width));
-                        std::print(p_file, "\n");
-                        r::x::read_write_conversion_operator(p_file);
-                        r::x::uint32_conversion_operator(p_file);
-                        std::print(p_file, "private:\n");
-                        std::print(p_file, "{} data;\n", r::type::read_write_storage);
-                        std::print(p_file, "}};\n");
-                    }
-                }
-
-                if (false == hpp_register.wo.is_empty() || false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "\n");
-                    r::x::uint32_conversion_operator(p_file);
-                    std::print(p_file, "\n");
-                }
-
-                if (false == hpp_register.wo.ranges.empty() || false == hpp_register.ro.ranges.empty() || false == hpp_register.rw.ranges.empty())
-                {
-                    std::print(p_file, "\n");
-                }
-
-                if (false == hpp_register.wo.is_empty())
-                {
-                    r::x::assigment_operator(p_file, hpp_register.name, r::type::write_only_storage);
-
-                    if (false == hpp_register.wo.flags.empty())
-                    {
-                        r::x::assigment_operator(p_file, hpp_register.name, r::type::write_only_flag);
-                    }
-                    if (false == hpp_register.wo.enums.empty())
-                    {
-                        for (const auto& hpp_enum : hpp_register.wo.enums)
-                        {
-                            std::print(p_file, "{}& operator = ({} range_a)\n", hpp_register.name, hpp_enum.name);
-                            std::print(p_file, "{{\n");
-                            std::print(p_file, "this->data = static_cast<Data>(static_cast<WOData>(range_a));\n");
-                            std::print(p_file, "return *this;\n");
-                            std::print(p_file, "}}\n");
-                            std::print(p_file, "\n");
-                        }
-                    }
-                    if (false == hpp_register.wo.ranges.empty())
-                    {
-                        for (const auto& hpp_range : hpp_register.wo.ranges)
-                        {
-                            std::print(p_file, "{}& operator = ({} range_a)\n", hpp_register.name, hpp_range.name);
-                            std::print(p_file, "{{\n");
-                            std::print(p_file, "this->data = static_cast<Data>(static_cast<WOData>(range_a));\n");
-                            std::print(p_file, "return *this;\n");
-                            std::print(p_file, "}}\n");
-                            std::print(p_file, "\n");
-                        }
-                    }
-                }
-                if (false == hpp_register.rw.is_empty())
-                {
-                    r::x::assigment_operator(p_file, hpp_register.name, r::type::read_write_storage);
-
-                    if (false == hpp_register.rw.flags.empty())
-                    {
-                        r::x::assigment_operator(p_file, hpp_register.name, r::type::read_write_flag);
-                    }
-                    if (false == hpp_register.rw.enums.empty())
-                    {
-                        for (const auto& hpp_enum : hpp_register.rw.enums)
-                        {
-                            std::print(p_file, "{}& operator = ({} range_a)\n", hpp_register.name, hpp_enum.name);
-                            std::print(p_file, "{{\n");
-                            std::print(p_file, "this->data = static_cast<Data>(static_cast<RWData>(range_a));\n");
-                            std::print(p_file, "return *this;\n");
-                            std::print(p_file, "}}\n");
-                            std::print(p_file, "\n");
-                        }
-                    }
-                    if (false == hpp_register.rw.ranges.empty())
-                    {
-                        for (const auto& hpp_range : hpp_register.rw.ranges)
-                        {
-                            std::print(p_file, "{}& operator = ({} range_a)\n", hpp_register.name, hpp_range.name);
-                            std::print(p_file, "{{\n");
-                            std::print(p_file, "this->data = static_cast<Data>(static_cast<RWData>(range_a));\n");
-                            std::print(p_file, "return *this;\n");
-                            std::print(p_file, "}}\n");
-                            std::print(p_file, "\n");
-                        }
-                    }
-                }
-
-                if (false == hpp_register.wo.is_empty() || false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "\n");
-                }
-
-                if (false == hpp_register.wo.flags.empty())
-                {
-                    std::print(p_file, "using enum {};\n", r::type::write_only_flag);
-                }
-                if (false == hpp_register.ro.flags.empty())
-                {
-                    std::print(p_file, "using enum {};\n", r::type::read_only_flag);
-                }
-                if (false == hpp_register.rw.flags.empty())
-                {
-                    std::print(p_file, "using enum {};\n", r::type::read_write_flag);
-                }
-
-                if (false == hpp_register.wo.flags.empty() || false == hpp_register.ro.flags.empty() || false == hpp_register.rw.flags.empty())
-                {
-                    std::print(p_file, "\n");
-                }
-
-                if (false == hpp_register.wo.is_empty())
-                {
-                    std::print(p_file, "template<typename T> static constexpr bool is_wo_field_v = false;\n");
-                }
-                if (false == hpp_register.ro.is_empty())
-                {
-                    std::print(p_file, "template<typename T> static constexpr bool is_ro_field_v = false;\n");
-                }
-                if (false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;\n");
-                }
-
-                std::print(p_file, "private:\n");
-                std::print(p_file, "volatile {} data;\n", r::type::default_storage);
-                std::print(p_file, "}};\n");
-            }
-            else
-            {
-                if (false == hpp_register.wo.enums.empty())
-                {
-                    for (const auto& hpp_enum : hpp_register.wo.enums)
-                    {
-                        std::print(p_file, "// {}\n", hpp_register.description);
-                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_register.name);
-                        std::print(p_file, "{{\n");
-                        for (const auto& hpp_enum_value : hpp_enum.values)
-                        {
-                            std::print(p_file,
-                                       "{} = {}{} // {}\n",
-                                       hpp_enum_value.name,
-                                       hpp_enum_value.value,
-                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
-                                       hpp_enum_value.description);
-                        }
-                        std::print(p_file, "}};\n");
-                    }
-                }
-                if (false == hpp_register.ro.enums.empty())
-                {
-                    for (const auto& hpp_enum : hpp_register.ro.enums)
-                    {
-                        std::print(p_file, "// {}\n", hpp_register.description);
-                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_register.name);
-                        std::print(p_file, "{{\n");
-                        for (const auto& hpp_enum_value : hpp_enum.values)
-                        {
-                            std::print(p_file,
-                                       "{} = {}{} // {}\n",
-                                       hpp_enum_value.name,
-                                       hpp_enum_value.value,
-                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
-                                       hpp_enum_value.description);
-                        }
-
-                        std::print(p_file, "}};\n");
-                    }
-                }
-                if (false == hpp_register.rw.enums.empty())
-                {
-                    for (const auto& hpp_enum : hpp_register.rw.enums)
-                    {
-                        std::print(p_file, "// {}\n", hpp_register.description);
-                        std::print(p_file, "enum class {} : std::uint32_t\n", hpp_register.name);
-                        std::print(p_file, "{{\n");
-                        for (const auto& hpp_enum_value : hpp_enum.values)
-                        {
-                            std::print(p_file,
-                                       "{} = {}{} // {}\n",
-                                       hpp_enum_value.name,
-                                       hpp_enum_value.value,
-                                       &hpp_enum_value != &hpp_enum.values.back() ? "," : "",
-                                       hpp_enum_value.description);
-                        }
-
-                        std::print(p_file, "}};\n");
-                    }
-                }
-            }
-        }
-
-        std::print(p_file, "\n");
-        if (true == hpp_peripheral.indexed)
-        {
-            std::print(p_file, "template<typename Pin>\n");
-            std::print(p_file, "requires std::is_enum<Pin>::value\n");
-            std::print(p_file, "struct Peripheral;");
-            std::print(p_file, "\n");
-            std::print(p_file, "template<typename Pin>\n");
-            std::print(p_file, "struct Instance\n");
-            std::print(p_file, "{{\n");
-            for (const auto& hpp_register : hpp_peripheral.registers)
-            {
-                std::print(p_file, "[[no_unique_address]] struct\n");
-                std::print(p_file, "{{\n");
-                if (false == hpp_register.wo.flags.empty())
-                {
-                }
-
-                if (false == hpp_register.wo.enums.empty())
-                {
-                }
-
-                if (false == hpp_register.rw.enums.empty())
-                {
-                    for (const auto& rw_enum : hpp_register.rw.enums)
-                    {
-                        std::print(p_file, "auto& operator = ({} enum_a)\n", hpp_register.name);
-                        std::print(p_file, "{{\n");
-                        std::print(p_file,
-                                   "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{}>(this));\n",
-                                   to_lower(hpp_register.name));
-                        std::print(p_file,
-                                   "volatile typename gpio::Peripheral<Pin>::{}::{}* p_r = p_this->p_peripheral->{}.get_ptr();\n",
-                                   hpp_register.name,
-                                   r::type::default_storage,
-                                   to_lower(hpp_register.name));
-                        std::print(p_file,
-                                   "bit::flag::set(reinterpret_cast<volatile std::uint32_t*>(p_r), {0} << (p_this->index * {1}u), "
-                                   "static_cast<std::uint32_t>(enum_a) << "
-                                   "(p_this->index * {1}u));\n",
-                                   get_hex_bitmask(rw_enum.width),
-                                   rw_enum.width);
-                        std::print(p_file, "return *this;\n");
-                        std::print(p_file, "}}\n");
-
-                        std::print(p_file, "operator {}() const\n", hpp_register.name);
-                        std::print(p_file, "{{\n");
-                        std::print(p_file,
-                                   "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{}>(this));\n",
-                                   to_lower(hpp_register.name));
-                        std::print(p_file,
-                                   "volatile typename gpio::Peripheral<Pin>::{}::{}* p_r = p_this->p_peripheral->{};\n",
-                                   hpp_register.name,
-                                   r::type::default_storage,
-                                   to_lower(hpp_register.name));
-                        std::print(p_file,
-                                   "return static_cast<gpio::{}>((static_cast<std::uint32_t>(*p_r) >> (p_this->index * {}u)) & {}u);",
-                                   hpp_register.name,
-                                   rw_enum.width,
-                                   get_hex_bitmask(rw_enum.width));
-
-                        std::print(p_file, "}}\n");
-                    }
-                }
-
-                std::print(p_file, "}}{};\n\n", to_lower(hpp_register.name));
-            }
-
-            std::print(p_file, "private:\n");
-            std::print(p_file, "Instance(Peripheral<Pin>* p_peripheral_a, std::size_t index_a)\n");
-            std::print(p_file, ": p_peripheral(p_peripheral_a)\n");
-            std::print(p_file, ", index(index_a)\n");
-            std::print(p_file, "{{\n");
-            std::print(p_file, "}}\n");
-            std::print(p_file, "\n");
-
-            std::print(p_file, "template<auto MemberPtr, typename Child> static uintptr_t get_parent_address(const Child* child_ptr_a)\n");
-            std::print(p_file, "{{\n");
-            std::print(p_file, "const std::size_t offset = reinterpret_cast<std::size_t>(&(reinterpret_cast<Instance*>(0)->*MemberPtr));\n");
-            std::print(p_file, "return reinterpret_cast<uintptr_t>(child_ptr_a) - offset;\n");
-            std::print(p_file, "\n");
-            std::print(p_file, "}}\n");
-
-            std::print(p_file, "\n");
-            std::print(p_file, "Peripheral<Pin>* p_peripheral = nullptr;\n");
-            std::print(p_file, "std::size_t index = 0u;\n");
-            std::print(p_file, "\n");
-            std::print(p_file, "friend Peripheral<Pin>;\n");
-            std::print(p_file, "}};\n");
-            std::print(p_file, "\n");
-            std::print(p_file, "template<typename Pin>\n");
-            std::print(p_file, "requires std::is_enum<Pin>::value\n");
-        }
-        std::print(p_file, "struct Peripheral\n");
-        std::print(p_file, "{{\n");
-
-        for (const auto& hpp_register : hpp_peripheral.registers)
-        {
-            if (false == hpp_register.indexed)
-            {
-                std::print(p_file, "{} {}; // {}\n", hpp_register.name, to_lower(hpp_register.name), hpp_register.description);
-            }
-            else
-            {
-                std::print(p_file, "struct {}\n", hpp_register.name);
-                std::print(p_file, "{{\n");
-                std::print(p_file, "{}\n", r::declaration::default_storage);
-
-                if (false == hpp_register.wo.is_empty())
-                {
-                    std::print(p_file, "{}\n", r::declaration::write_only_storage);
-                }
-                if (false == hpp_register.ro.is_empty())
-                {
-                    std::print(p_file, "{}\n", r::declaration::read_only_storage);
-                }
-                if (false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "{}\n", r::declaration::read_write_storage);
-                }
-
-                std::print(p_file, "\n");
-                std::print(p_file, "operator Data() const\n");
-                std::print(p_file, "{{\n");
-                std::print(p_file, "return this->data;\n");
-                std::print(p_file, "}}\n");
-                std::print(p_file, "\n");
-
-                if (false == hpp_register.wo.is_empty() || false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "\n");
-                    r::x::uint32_conversion_operator(p_file);
-                    std::print(p_file, "\n");
-                }
-
-                if (false == hpp_register.wo.is_empty())
-                {
-                    std::print(p_file, "template<typename T> static constexpr bool is_wo_field_v = false;\n");
-                }
-                if (false == hpp_register.ro.is_empty())
-                {
-                    std::print(p_file, "template<typename T> static constexpr bool is_ro_field_v = false;\n");
-                }
-                if (false == hpp_register.rw.is_empty())
-                {
-                    r::x::assigment_operator(p_file, hpp_register.name, r::type::read_write_storage);
-
-                    std::print(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;\n");
-                }
-
-                std::print(p_file, "private:\n");
-                std::print(p_file, "volatile {}* get_ptr()\n", r::type::default_storage);
-                std::print(p_file, "{{\n");
-                std::print(p_file, "return &(this->data);\n");
-                std::print(p_file, "}}\n");
-                std::print(p_file, "\n");
-                std::print(p_file, "volatile {} data;\n", r::type::default_storage);
-                std::print(p_file, "\n");
-                std::print(p_file, "friend Instance<Pin>;\n");
-                std::print(p_file, "}}{}; // {}\n", to_lower(hpp_register.name), hpp_register.description);
-                std::print(p_file, "\n");
-            }
-        }
-
-        if (true == hpp_peripheral.indexed)
-        {
-            std::print(p_file, "Instance<Pin> operator[](Pin pin_a)\n");
-            std::print(p_file, "{{\n");
-            std::print(p_file, "return Instance<Pin>{{this, static_cast<std::size_t>(pin_a)}};\n");
-            std::print(p_file, "}}\n");
-            std::print(p_file, "const Instance<Pin> operator[](Pin pin_a) const\n");
-            std::print(p_file, "{{\n");
-            std::print(p_file, "return Instance<Pin>{{this, static_cast<std::size_t>(pin_a)}};\n");
-            std::print(p_file, "}}\n");
-        }
-
-        std::print(p_file, "}};\n");
-        std::print(p_file, "\n");
-
-        if (true == hpp_peripheral.indexed)
-        {
-            std::print(p_file, "template<typename Pin> static constexpr Peripheral<Pin>* create() = delete;\n");
-        }
-        else
-        {
-            std::print(p_file, "template<typename Instance> static constexpr Peripheral* create() = delete;\n");
-        }
-
-        std::print(p_file, "}};\n");
-    }
-
-    std::print(p_file, "\n}}\n\n");
-
-    for (const auto& hpp_peripheral : hpp_peripherals)
-    {
-        for (const auto& hpp_instance : hpp_peripheral.instances)
-        {
-            std::print(p_file, "\n");
-            std::print(p_file, "// {} instances \n", hpp_peripheral.name);
-            std::print(p_file, "#if defined ");
-            for (const auto& variant : hpp_instance.variants)
-            {
-                std::print(p_file, "{} {}", variant, &variant != &(hpp_instance.variants.back()) ? "||" : "\n");
-            }
-            if (true == hpp_peripheral.indexed)
-            {
-                std::print(p_file,
-                           "template<> static constexpr {0}::{1}::Peripheral<{0}::{1}::{2}>* {0}::{1}::create<{0}::{1}::{2}>()\n",
-                           peripherial_namespace,
-                           hpp_peripheral.name,
-                           hpp_instance.name);
-                std::print(p_file, "{{\n");
-                std::print(p_file,
-                           "return reinterpret_cast<{0}::{1}::Peripheral<{0}::{1}::{2}>*>({3}u + {4}u);\n",
-                           peripherial_namespace,
-                           hpp_peripheral.name,
-                           hpp_instance.name,
-                           hpp_instance.address.bus,
-                           hpp_instance.address.offset);
-                std::print(p_file, "}}\n");
-            }
-            else
-            {
-                std::print(p_file,
-                           "template<> static constexpr {0}::{1}::Peripheral* {0}::{1}::create<{0}::{1}::{2}>()\n",
-                           peripherial_namespace,
-                           hpp_peripheral.name,
-                           hpp_instance.name);
-                std::print(p_file, "{{\n");
-                std::print(p_file,
-                           "return reinterpret_cast<{0}::{1}::Peripheral*>({2}u + {3}u);\n",
-                           peripherial_namespace,
-                           hpp_peripheral.name,
-                           hpp_instance.address.bus,
-                           hpp_instance.address.offset);
-                std::print(p_file, "}}\n");
-            }
-            std::print(p_file, "#endif\n");
-        }
-
-        for (const auto& hpp_register : hpp_peripheral.registers)
-        {
-            if (false == hpp_register.indexed)
-            {
-                if (false == hpp_register.wo.is_empty())
-                {
-                    std::print(p_file, "template<typename Field>\n");
-                    std::print(p_file,
-                               "concept {0}_{1}_WOField = {2}::{0}::{1}::is_wo_field_v<Field>;\n",
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               peripherial_namespace);
-                }
-                if (false == hpp_register.ro.is_empty())
-                {
-                    std::print(p_file, "template<typename Field>\n");
-                    std::print(p_file,
-                               "concept {0}_{1}_ROField = {2}::{0}::{1}::is_ro_field_v<Field>;\n",
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               peripherial_namespace);
-                }
-                if (false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "template<typename Field>\n");
-                    std::print(p_file,
-                               "concept {0}_{1}_RWField = {2}::{0}::{1}::is_rw_field_v<Field>;\n",
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               peripherial_namespace);
-                }
-
-                if (false == hpp_register.wo.is_empty())
-                {
-                    std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::write_only_storage);
-                    std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}> = true;\n",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                }
-                if (false == hpp_register.ro.is_empty())
-                {
-                    std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_only_storage);
-                }
-                if (false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_write_storage);
-                    std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}> = true;\n",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                }
-
-                if (false == hpp_register.wo.flags.empty())
-                {
-                    std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::write_only_flag);
-                }
-                if (false == hpp_register.ro.flags.empty())
-                {
-                    std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_only_flag);
-                }
-                if (false == hpp_register.rw.flags.empty())
-                {
-                    std::print(p_file,
-                               "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_write_flag);
-                }
-
-                std::print(p_file, "\n");
-                std::print(p_file, "// {}::{} operators\n", hpp_peripheral.name, hpp_register.name);
-
-                if (false == hpp_register.wo.enums.empty())
-                {
-                    for (const auto& http_enum : hpp_register.wo.enums)
-                    {
-                        std::print(p_file,
-                                   "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   http_enum.name);
-                    }
-                }
-                if (false == hpp_register.ro.enums.empty())
-                {
-                    for (const auto& http_enum : hpp_register.ro.enums)
-                    {
-                        std::print(p_file,
-                                   "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   http_enum.name);
-                    }
-                }
-                if (false == hpp_register.rw.enums.empty())
-                {
-                    for (const auto& http_enum : hpp_register.rw.enums)
-                    {
-                        std::print(p_file,
-                                   "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   http_enum.name);
-                    }
-                }
-
-                if (false == hpp_register.wo.ranges.empty())
-                {
-                    for (const auto& hpp_range : hpp_register.wo.ranges)
-                    {
-                        std::print(p_file,
-                                   "template<> constexpr bool {0}::{1}::{2}::is_wo_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_range.name);
-                    }
-                }
-                if (false == hpp_register.ro.ranges.empty())
-                {
-                    for (const auto& hpp_range : hpp_register.ro.ranges)
-                    {
-                        std::print(p_file,
-                                   "template<> constexpr bool {0}::{1}::{2}::is_ro_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_range.name);
-                    }
-                }
-                if (false == hpp_register.rw.ranges.empty())
-                {
-                    for (const auto& hpp_range : hpp_register.rw.ranges)
-                    {
-                        std::print(p_file,
-                                   "template<> constexpr bool {0}::{1}::{2}::is_rw_field_v<{0}::{1}::{2}::{3}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_range.name);
-                    }
-                }
-
-                if (false == hpp_register.wo.is_empty() || false == hpp_register.ro.is_empty() || false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "\n");
-                }
-
-                if (false == hpp_register.wo.is_empty())
-                {
-                    std::print(p_file,
-                               "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::write_only_storage);
-                    std::print(p_file, "}}\n");
-
-                    std::print(p_file,
-                               "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::write_only_storage);
-                    std::print(p_file, "}}\n");
-
-                    std::print(p_file, "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right>\n", hpp_peripheral.name, hpp_register.name);
-                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
-                    std::print(p_file, "inline constexpr bool operator==(Left left_a, Right right_a)\n");
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<std::uint32_t>(left_a) == static_cast<std::uint32_t>(right_a);",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "}}\n");
-                    std::print(p_file, "template<{0}_{1}_WOField Left, {0}_{1}_WOField Right>\n", hpp_peripheral.name, hpp_register.name);
-                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
-                    std::print(p_file, "inline constexpr bool operator!=(Left left_a, Right right_a)\n");
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<std::uint32_t>(left_a) != static_cast<std::uint32_t>(right_a);",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "}}\n");
-                }
-                if (false == hpp_register.ro.is_empty())
-                {
-                    std::print(p_file,
-                               "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_only_storage);
-                    std::print(p_file, "}}\n");
-
-                    std::print(p_file,
-                               "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_write_storage);
-                    std::print(p_file, "}}\n");
-
-                    std::print(p_file, "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right>\n", hpp_peripheral.name, hpp_register.name);
-                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
-                    std::print(p_file, "inline constexpr bool operator==(Left left_a, Right right_a)\n");
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<std::uint32_t>(left_a) == static_cast<std::uint32_t>(right_a);",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "}}\n");
-                    std::print(p_file, "template<{0}_{1}_ROField Left, {0}_{1}_ROField Right>\n", hpp_peripheral.name, hpp_register.name);
-                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
-                    std::print(p_file, "inline constexpr bool operator!=(Left left_a, Right right_a)\n");
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<std::uint32_t>(left_a) != static_cast<std::uint32_t>(right_a);",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "}}\n");
-                }
-                if (false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file,
-                               "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_write_storage);
-                    std::print(p_file, "}}\n");
-
-                    std::print(p_file,
-                               "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right> inline constexpr auto operator&(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) & static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_write_storage);
-                    std::print(p_file, "}}\n");
-
-                    std::print(p_file, "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right>\n", hpp_peripheral.name, hpp_register.name);
-                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
-                    std::print(p_file, "inline constexpr bool operator==(Left left_a, Right right_a)\n");
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<std::uint32_t>(left_a) == static_cast<std::uint32_t>(right_a);",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "}}\n");
-                    std::print(p_file, "template<{0}_{1}_RWField Left, {0}_{1}_RWField Right>\n", hpp_peripheral.name, hpp_register.name);
-                    std::print(p_file, "requires(false == std::is_same_v<Left, Right>)\n");
-                    std::print(p_file, "inline constexpr bool operator!=(Left left_a, Right right_a)\n");
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<std::uint32_t>(left_a) != static_cast<std::uint32_t>(right_a);",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "}}\n");
-                }
-
-                if (false == hpp_register.wo.is_empty() && false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file,
-                               "template<{0}_{1}_RWField Left, {0}_{1}_WOField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::write_only_storage);
-                    std::print(p_file, "}}\n");
-                    std::print(p_file,
-                               "template<{0}_{1}_WOField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::write_only_storage);
-                    std::print(p_file, "}}\n");
-                }
-
-                if (false == hpp_register.ro.is_empty() && false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "// WO | RW mixed operators\n");
-                    std::print(p_file,
-                               "template<{0}_{1}_RWField Left, {0}_{1}_ROField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_only_storage);
-                    std::print(p_file, "}}\n");
-                    std::print(p_file,
-                               "template<{0}_{1}_ROField Left, {0}_{1}_RWField Right> inline constexpr auto operator|(Left left_a, Right right_a)\n",
-                               hpp_peripheral.name,
-                               hpp_register.name);
-                    std::print(p_file, "{{\n");
-                    std::print(p_file,
-                               "return static_cast<{}::{}::{}::{}>(static_cast<std::uint32_t>(left_a) | static_cast<std::uint32_t>(right_a));",
-                               peripherial_namespace,
-                               hpp_peripheral.name,
-                               hpp_register.name,
-                               r::type::read_only_storage);
-                    std::print(p_file, "}}\n");
-                }
-
-                if (false == hpp_register.wo.is_empty() || false == hpp_register.ro.is_empty() || false == hpp_register.rw.is_empty())
-                {
-                    std::print(p_file, "\n");
-                    std::print(p_file, "// {}::{} macros\n", hpp_peripheral.name, hpp_register.name);
-                }
-
-                if (false == hpp_register.wo.is_empty())
-                {
-                    for (const auto& flag : hpp_register.wo.flags)
-                    {
-                        std::print(p_file, "#define {} {}::{}::{}::{}\n", flag.macro, peripherial_namespace, hpp_peripheral.name, hpp_register.name, flag.name);
-                    }
-                    for (const auto& hpp_enum : hpp_register.wo.enums)
-                    {
-                        for (const auto& value : hpp_enum.values)
-                        {
-                            std::print(p_file,
-                                       "#define {} {}::{}::{}::{}::{}\n",
-                                       value.macro,
-                                       peripherial_namespace,
-                                       hpp_peripheral.name,
-                                       hpp_register.name,
-                                       hpp_enum.name,
-                                       value.name);
-                        }
-                    }
-                    for (const auto& hpp_range : hpp_register.wo.ranges)
-                    {
-                        std::print(p_file,
-                                   "#define {} {}::{}::{}::{}\n",
-                                   hpp_range.macro,
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_range.name);
-                    }
-                }
-                if (false == hpp_register.ro.is_empty())
-                {
-                    for (const auto& flag : hpp_register.ro.flags)
-                    {
-                        std::print(p_file, "#define {} {}::{}::{}::{}\n", flag.macro, peripherial_namespace, hpp_peripheral.name, hpp_register.name, flag.name);
-                    }
-                    for (const auto& hpp_enum : hpp_register.ro.enums)
-                    {
-                        for (const auto& value : hpp_enum.values)
-                        {
-                            std::print(p_file,
-                                       "#define {} {}::{}::{}::{}::{}\n",
-                                       value.macro,
-                                       peripherial_namespace,
-                                       hpp_peripheral.name,
-                                       hpp_register.name,
-                                       hpp_enum.name,
-                                       value.name);
-                        }
-                    }
-                    for (const auto& hpp_range : hpp_register.ro.ranges)
-                    {
-                        std::print(p_file,
-                                   "#define {} {}::{}::{}::{}\n",
-                                   hpp_range.macro,
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_range.name);
-                    }
-                }
-                if (false == hpp_register.rw.is_empty())
-                {
-                    for (const auto& flag : hpp_register.rw.flags)
-                    {
-                        std::print(p_file, "#define {} {}::{}::{}::{}\n", flag.macro, peripherial_namespace, hpp_peripheral.name, hpp_register.name, flag.name);
-                    }
-                    for (const auto& hpp_enum : hpp_register.rw.enums)
-                    {
-                        for (const auto& value : hpp_enum.values)
-                        {
-                            std::print(p_file,
-                                       "#define {} {}::{}::{}::{}::{}\n",
-                                       value.macro,
-                                       peripherial_namespace,
-                                       hpp_peripheral.name,
-                                       hpp_register.name,
-                                       hpp_enum.name,
-                                       value.name);
-                        }
-                    }
-                    for (const auto& hpp_range : hpp_register.rw.ranges)
-                    {
-                        std::print(p_file,
-                                   "#define {} {}::{}::{}::{}\n",
-                                   hpp_range.macro,
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_range.name);
-                    }
-                }
-            }
-            else // whole register is indexed
-            {
-                if (false == hpp_register.wo.is_empty())
-                {
-                    for (const auto& hpp_instance : hpp_peripheral.instances)
-                    {
-                        std::print(p_file, "#if defined ");
-
-                        for (const auto& variant : hpp_instance.variants)
-                        {
-                            std::print(p_file, "{} {}", variant, &variant != &(hpp_instance.variants.back()) ? "||" : "\n");
-                        }
-
-                        std::print(p_file, "template<typename Field>\n");
-                        std::print(p_file,
-                                   "concept {0}_{1}_WOField_{3} = {2}::{0}::Peripheral<{2}::{0}::{3}>::{1}::is_wo_field_v<Field>;\n",
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   peripherial_namespace,
-                                   hpp_instance.name);
-                        std::print(p_file,
-                                   "template<> template<> constexpr bool "
-                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_wo_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::{4}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_instance.name,
-                                   hpp_register.name,
-                                   r::type::write_only_storage);
-                        std::print(p_file,
-                                   "template<> template<> constexpr bool "
-                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_wo_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_instance.name,
-                                   hpp_register.name);
-
-                        std::print(p_file,
-                                   "template<{0}_{1}_WOField_{2} Left, {0}_{1}_WOField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4}>(static_cast<std::uint32_t>(left_a) | "
-                                   "static_cast<std::uint32_t>(right_a));}}\n",
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_instance.name,
-                                   peripherial_namespace,
-                                   r::type::write_only_storage);
-
-                        std::print(p_file,
-                                   "constexpr inline {3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4} operator << ({3}::{0}::{1} left_a, {3}::{0}::{2} "
-                                   "right_a){{return {{}};\n}}\n",
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_instance.name,
-                                   peripherial_namespace,
-                                   r::type::write_only_storage);
-
-                        std::print(p_file, "#endif\n");
-                    }
-                }
-                if (false == hpp_register.ro.is_empty())
-                {
-                    for (const auto& hpp_instance : hpp_peripheral.instances)
-                    {
-                        std::print(p_file, "#if defined ");
-
-                        for (const auto& variant : hpp_instance.variants)
-                        {
-                            std::print(p_file, "{} {}", variant, &variant != &(hpp_instance.variants.back()) ? "||" : "\n");
-                        }
-
-                        std::print(p_file, "template<typename Field>\n");
-                        std::print(p_file,
-                                   "concept {0}_{1}_ROField_{3} = {2}::{0}::Peripheral<{2}::{0}::{3}>::{1}::is_ro_field_v<Field>;\n",
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   peripherial_namespace,
-                                   hpp_instance.name);
-                        std::print(p_file,
-                                   "template<> template<> constexpr bool "
-                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_ro_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::{4}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_instance.name,
-                                   hpp_register.name,
-                                   r::type::read_only_storage);
-                        std::print(p_file,
-                                   "template<{0}_{1}_ROField_{2} Left, {0}_{1}_ROField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4}>(static_cast<std::uint32_t>(left_a) | "
-                                   "static_cast<std::uint32_t>(right_a));}}\n",
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_instance.name,
-                                   peripherial_namespace,
-                                   r::type::read_only_storage);
-
-                        std::print(p_file, "#endif\n");
-                    }
-                }
-
-                if (false == hpp_register.rw.is_empty())
-                {
-                    for (const auto& hpp_instance : hpp_peripheral.instances)
-                    {
-                        std::print(p_file, "#if defined ");
-
-                        for (const auto& variant : hpp_instance.variants)
-                        {
-                            std::print(p_file, "{} {}", variant, &variant != &(hpp_instance.variants.back()) ? "||" : "\n");
-                        }
-
-                        std::print(p_file, "template<typename Field>\n");
-                        std::print(p_file,
-                                   "concept {0}_{1}_RWField_{3} = {2}::{0}::Peripheral<{2}::{0}::{3}>::{1}::is_rw_field_v<Field>;\n",
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   peripherial_namespace,
-                                   hpp_instance.name);
-                        std::print(p_file,
-                                   "template<> template<> constexpr bool "
-                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_rw_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::{4}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_instance.name,
-                                   hpp_register.name,
-                                   r::type::read_write_storage);
-                        std::print(p_file,
-                                   "template<> template<> constexpr bool "
-                                   "{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}::is_rw_field_v<{0}::{1}::Peripheral<{0}::{1}::{2}>::{3}> = true;\n",
-                                   peripherial_namespace,
-                                   hpp_peripheral.name,
-                                   hpp_instance.name,
-                                   hpp_register.name);
-
-                        std::print(p_file,
-                                   "template<{0}_{1}_RWField_{2} Left, {0}_{1}_RWField_{2} Right> inline constexpr auto operator|(Left left_a, Right "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4}>(static_cast<std::uint32_t>(left_a) | "
-                                   "static_cast<std::uint32_t>(right_a));}}\n",
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_instance.name,
-                                   peripherial_namespace,
-                                   r::type::read_write_storage);
-                        std::print(p_file,
-                                   "template<{0}_{1}_RWField_{2} Left, {0}_{1}_RWField_{2} Right> inline constexpr auto operator&(Left left_a, Right "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{4}>(static_cast<std::uint32_t>(left_a) & "
-                                   "static_cast<std::uint32_t>(right_a));}}\n",
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_instance.name,
-                                   peripherial_namespace,
-                                   r::type::read_write_storage);
-
-                        std::print(p_file,
-                                   "constexpr inline {3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{5} operator << ({3}::{0}::{1} left_a, {3}::{0}::{2} "
-                                   "right_a){{return static_cast<{3}::{0}::Peripheral<{3}::{0}::{2}>::{1}::{5}>(static_cast<std::uint32_t>(left_a) << "
-                                   "(static_cast<std::uint32_t>(right_a) * {4}u));\n}}\n",
-                                   hpp_peripheral.name,
-                                   hpp_register.name,
-                                   hpp_instance.name,
-                                   peripherial_namespace,
-                                   // TODO: hardcode
-                                   hpp_register.rw.enums[0].width,
-                                   r::type::read_write_storage);
-
-                        std::print(p_file, "#endif\n");
-                    }
+                    std::println(p_file,
+                                 "#define {0} {1}::{2}::{3}::{4}",
+                                 pin.name.macro,
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 instance.name.default_,
+                                 pin.name.default_);
+
+                    std::println(p_file, "#endif");
                 }
             }
         }

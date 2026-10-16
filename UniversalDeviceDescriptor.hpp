@@ -58,7 +58,7 @@ struct UniversalDeviceDescriptor
                         };
 
                         Name name;
-                        std::string_view value;
+                        std::uint32_t value;
                         std::string_view description;
 
                         Enum() = default;
@@ -67,16 +67,20 @@ struct UniversalDeviceDescriptor
                             , value(node_a.get<xjson::Document::Value>("value"))
                             , description(node_a.get<xjson::Document::Value>("description"))
                         {
+                            const auto value_value = node_a.get<xjson::Document::Value>("value");
+
+                            if (std::errc {} != std::from_chars(value_value.p_data, value_value.p_data + value_value.length, this->value).ec)
+                            {
+                                this->value = std::numeric_limits<decltype(this->value)>::max();
+                            }
                         }
                     };
 
                     Name name;
                     std::string_view description;
-                    std::string_view width;
-                    std::string_view offset;
-                    std::string_view count;
                     std::string_view access;
-                    bool indexed = false;
+                    std::size_t width = 0u;
+                    std::size_t offset = 0u;
 
                     std::vector<Enum> enums;
 
@@ -84,29 +88,98 @@ struct UniversalDeviceDescriptor
                     Field(const xjson::Document::Object& node_a)
                         : name(node_a.get<xjson::Document::Object>("name"))
                         , description(node_a.get<xjson::Document::Value>("description"))
-                        , width(node_a.get<xjson::Document::Value>("width"))
-                        , offset(node_a.get<xjson::Document::Value>("offset"))
-                        , count(node_a.get<xjson::Document::Value>("count"))
                         , access(node_a.get<xjson::Document::Value>("access"))
-                        , indexed("true" == node_a.get<xjson::Document::Value>("indexed") ? true : false)
                     {
+                        const auto offset_value = node_a.get<xjson::Document::Value>("offset");
+                        const auto width_value = node_a.get<xjson::Document::Value>("width");
+
+                        if (std::errc {} != std::from_chars(offset_value.p_data, offset_value.p_data + offset_value.length, this->offset).ec)
+                        {
+                            this->offset = std::numeric_limits<decltype(this->offset)>::max();
+                        }
+                        if (std::errc {} != std::from_chars(width_value.p_data, width_value.p_data + width_value.length, this->width).ec)
+                        {
+                            this->width = std::numeric_limits<decltype(this->width)>::max();
+                        }
+                    }
+
+                    operator bool() const
+                    {
+                        return false == this->name.default_.empty();
                     }
                 };
 
                 std::string_view name;
                 std::string_view description;
-                std::string_view width;
-                std::string_view offset;
+                std::size_t width;
+                std::size_t offset;
 
-                std::vector<Field> fields;
+                struct Linear
+                {
+                    struct Fields
+                    {
+                        std::vector<Field> flags;
+                        std::vector<Field> enums;
+                        std::vector<Field> bitfields;
+
+                        bool is_empty() const
+                        {
+                            return this->flags.empty() && this->enums.empty() && this->bitfields.empty();
+                        }
+                    };
+
+                    Fields wo;
+                    Fields ro;
+                    Fields rw;
+                } linear;
+                struct Looped
+                {
+                    std::string_view access;
+                    std::size_t width = 0u;
+                    std::size_t offset = 0u;
+                    std::size_t count = 0u;
+
+                    std::vector<Field::Enum> enums;
+
+                    Looped() = default;
+                    Looped(const xjson::Document::Object& node_a)
+                        : access(node_a.get<xjson::Document::Value>("access"))
+                    {
+                        const auto offset_value = node_a.get<xjson::Document::Value>("offset");
+                        const auto width_value = node_a.get<xjson::Document::Value>("width");
+                        const auto count_value = node_a.get<xjson::Document::Value>("count");
+
+                        if (std::errc {} != std::from_chars(offset_value.p_data, offset_value.p_data + offset_value.length, this->offset).ec)
+                        {
+                            this->offset = std::numeric_limits<decltype(this->offset)>::max();
+                        }
+                        if (std::errc {} != std::from_chars(width_value.p_data, width_value.p_data + width_value.length, this->width).ec)
+                        {
+                            this->width = std::numeric_limits<decltype(this->width)>::max();
+                        }
+                        if (std::errc {} != std::from_chars(count_value.p_data, count_value.p_data + count_value.length, this->count).ec)
+                        {
+                            this->count = std::numeric_limits<decltype(this->count)>::max();
+                        }
+                    }
+                } looped;
 
                 Register() = default;
                 Register(const xjson::Document::Object& node_a)
                     : name(node_a.get<xjson::Document::Value>("name"))
                     , description(node_a.get<xjson::Document::Value>("description"))
-                    , width(node_a.get<xjson::Document::Value>("width"))
-                    , offset(node_a.get<xjson::Document::Value>("offset"))
                 {
+                    const auto offset_value = node_a.get<xjson::Document::Value>("offset");
+                    const auto width_value = node_a.get<xjson::Document::Value>("width");
+
+                    if (std::errc {} != std::from_chars(offset_value.p_data, offset_value.p_data + offset_value.length, this->offset).ec)
+                    {
+                        this->offset = std::numeric_limits<decltype(this->offset)>::max();
+                    }
+                    if (std::errc {} != std::from_chars(width_value.p_data, width_value.p_data + width_value.length, this->width).ec)
+                    {
+                        this->width = std::numeric_limits<decltype(this->width)>::max();
+                    }
                 }
                 Register& operator=(const xjson::Document::Object& node_a)
                 {
@@ -116,6 +189,19 @@ struct UniversalDeviceDescriptor
             };
             struct Instance
             {
+                struct Name
+                {
+                    std::string_view default_;
+                    std::string_view macro;
+
+                    Name() = default;
+                    Name(const xjson::Document::Object& node_a)
+                        : default_(node_a.get<xjson::Document::Value>("default"))
+                        , macro(node_a.get<xjson::Document::Value>("macro"))
+                    {
+                    }
+                };
+
                 struct Pin
                 {
                     struct Name
@@ -132,19 +218,24 @@ struct UniversalDeviceDescriptor
                     };
 
                     Name name;
-                    std::string_view value;
+                    std::uint32_t value;
 
                     std::vector<std::string_view> variants;
 
                     Pin() = default;
                     Pin(const xjson::Document::Object& node_a)
                         : name(node_a.get<xjson::Document::Object>("name"))
-                        , value(node_a.get<xjson::Document::Value>("value"))
                     {
+                        const auto value_value = node_a.get<xjson::Document::Value>("value");
+
+                        if (std::errc {} != std::from_chars(value_value.p_data, value_value.p_data + value_value.length, this->value).ec)
+                        {
+                            this->value = std::numeric_limits<decltype(this->value)>::max();
+                        }
                     }
                 };
 
-                std::string_view name;
+                Name name;
                 std::string_view offset;
 
                 std::vector<std::string_view> variants;
@@ -152,15 +243,19 @@ struct UniversalDeviceDescriptor
 
                 Instance() = default;
                 Instance(const xjson::Document::Object& node_a)
-                    : name(node_a.get<xjson::Document::Value>("name"))
+                    : name(node_a.get<xjson::Document::Object>("name"))
                     , offset(node_a.get<xjson::Document::Value>("offset"))
-
                 {
                 }
             };
 
             std::string_view name;
             std::string_view description;
+
+            std::vector<Register> registers;
+            std::vector<Instance> instances;
+
+            bool indexed = false;
 
             Peripheral() = default;
             Peripheral(const xjson::Document::Object& node_a)
@@ -176,9 +271,6 @@ struct UniversalDeviceDescriptor
 
                 return *this;
             }
-
-            std::vector<Register> registers;
-            std::vector<Instance> instances;
         };
 
         std::string_view name;
