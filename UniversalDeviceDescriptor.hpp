@@ -164,6 +164,9 @@ struct UniversalDeviceDescriptor
                     }
                 } looped;
 
+                std::uint32_t read_mask = 0x0u;
+                std::uint32_t write_mask = 0x0u;
+
                 Register() = default;
                 Register(const xjson::Document::Object& node_a)
                     : name(node_a.get<xjson::Document::Value>("name"))
@@ -186,6 +189,11 @@ struct UniversalDeviceDescriptor
                     this->name = node_a.get<xjson::Document::Value>("name");
                     this->description = node_a.get<xjson::Document::Value>("description");
                 }
+
+                bool is_looped() const
+                {
+                    return 0u != this->looped.count && 0u != this->looped.width;
+                }
             };
             struct Instance
             {
@@ -202,7 +210,7 @@ struct UniversalDeviceDescriptor
                     }
                 };
 
-                struct Pin
+                struct Indexer
                 {
                     struct Name
                     {
@@ -222,8 +230,8 @@ struct UniversalDeviceDescriptor
 
                     std::vector<std::string_view> variants;
 
-                    Pin() = default;
-                    Pin(const xjson::Document::Object& node_a)
+                    Indexer() = default;
+                    Indexer(const xjson::Document::Object& node_a)
                         : name(node_a.get<xjson::Document::Object>("name"))
                     {
                         const auto value_value = node_a.get<xjson::Document::Value>("value");
@@ -239,7 +247,7 @@ struct UniversalDeviceDescriptor
                 std::string_view offset;
 
                 std::vector<std::string_view> variants;
-                std::vector<Pin> pins;
+                std::vector<Indexer> indexers;
 
                 Instance() = default;
                 Instance(const xjson::Document::Object& node_a)
@@ -255,7 +263,18 @@ struct UniversalDeviceDescriptor
             std::vector<Register> registers;
             std::vector<Instance> instances;
 
-            bool indexed = false;
+            bool is_indexed() const
+            {
+                for (const auto reg : this->registers)
+                {
+                    if (false == reg.is_looped())
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
 
             Peripheral() = default;
             Peripheral(const xjson::Document::Object& node_a)
