@@ -31,12 +31,6 @@
 #include <resources.hpp>
 #include <utils/CLIArgs.hpp>
 
-/*
- * TODO:
- * - dodac obsluge template<typename T> static constexpr bool is_rw_field_v = false; dla rejestrow looped (LCKR) ktore maja pola linear
- * - dodac obsluge masek read & write
- */
-
 constexpr common::Version generator_version = { 0, 1, 0 };
 
 template<> struct std::formatter<xjson::Document::Value> : std::formatter<std::string_view>
@@ -865,13 +859,22 @@ int main(int argc, char* argv[])
                 {
                     std::println(p_file, "[[no_unique_address]] struct");
                     std::println(p_file, "{{");
-                    if ("rw" == reg.looped.access || "ro" == reg.looped.access)
+                    if ("rw" == reg.looped.access || "wo" == reg.looped.access)
                     {
                         std::println(p_file, "auto& operator = ({0}::{1}Looped enum_a)", reg.name, to_upper(reg.looped.access));
                         std::println(p_file, "{{");
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
                     }
+
+                    if ("rw" == reg.looped.access || "ro" == reg.looped.access)
+                    {
+                        std::println(p_file, "operator {0}::{1}Looped() const", reg.name, to_upper(reg.looped.access));
+                        std::println(p_file, "{{");
+                        std::println(p_file, "return {{}};");
+                        std::println(p_file, "}}");
+                    }
+
                     std::println(p_file, "}}{};", to_lower(reg.name));
                 }
                 std::println(p_file, "private:");
@@ -1563,6 +1566,15 @@ int main(int argc, char* argv[])
                         }
                     }
 
+                    if (false == reg.linear.ro.is_empty())
+                    {
+                        std::println(p_file, "// RO IS NOT EMPTY"); // TODO IMPLEMENTATION
+                    }
+                    if (false == reg.linear.wo.is_empty())
+                    {
+                        std::println(p_file, "// WO IS NOT EMPTY"); // TODO IMPLEMENTATION
+                    }
+
                     if (false == reg.linear.rw.is_empty())
                     {
                         std::println(p_file,
@@ -1728,6 +1740,111 @@ int main(int argc, char* argv[])
                         std::println(p_file, "return (static_cast<UT>(left_a) == static_cast<UT>(right_a));", peripherial_namespace, peripheral.name, reg.name);
                         std::println(p_file, "}}");
                     }
+                }
+            }
+        }
+    }
+
+    for (const auto& bus : udd.buses)
+    {
+        for (const auto& peripheral : bus.peripherals)
+        {
+            std::println(p_file, "// {0}", peripheral.name);
+
+            for (const auto& reg : peripheral.registers)
+            {
+                if (true == reg.is_looped())
+                {
+                    // TODO: implementation
+                }
+                for (const auto& flag : reg.linear.ro.flags)
+                {
+                    std::println(
+                        p_file, "#define {0} {1}::{2}::{3}::{4}", flag.name.macro, peripherial_namespace, peripheral.name, reg.name, flag.name.default_);
+                }
+                for (const auto& flag : reg.linear.wo.flags)
+                {
+                    std::println(
+                        p_file, "#define {0} {1}::{2}::{3}::{4}", flag.name.macro, peripherial_namespace, peripheral.name, reg.name, flag.name.default_);
+                }
+                for (const auto& flag : reg.linear.rw.flags)
+                {
+                    std::println(
+                        p_file, "#define {0} {1}::{2}::{3}::{4}", flag.name.macro, peripherial_namespace, peripheral.name, reg.name, flag.name.default_);
+                }
+
+                for (const auto& en : reg.linear.ro.enums)
+                {
+                    for (const auto& field : en.enums)
+                    {
+                        std::println(p_file,
+                                     "#define {0} {1}::{2}::{3}::{4}::{5}",
+                                     field.name.macro,
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     en.name.default_,
+                                     field.name.default_);
+                    }
+                }
+                for (const auto& en : reg.linear.wo.enums)
+                {
+                    for (const auto& field : en.enums)
+                    {
+                        std::println(p_file,
+                                     "#define {0} {1}::{2}::{3}::{4}::{5}",
+                                     field.name.macro,
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     en.name.default_,
+                                     field.name.default_);
+                    }
+                }
+                for (const auto& en : reg.linear.rw.enums)
+                {
+                    for (const auto& field : en.enums)
+                    {
+                        std::println(p_file,
+                                     "#define {0} {1}::{2}::{3}::{4}::{5}",
+                                     field.name.macro,
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     en.name.default_,
+                                     field.name.default_);
+                    }
+                }
+
+                for (const auto& bitfield : reg.linear.ro.bitfields)
+                {
+                    std::println(p_file,
+                                 "#define {0} {1}::{2}::{3}::{4}",
+                                 bitfield.name.macro,
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 bitfield.name.default_);
+                }
+                for (const auto& bitfield : reg.linear.wo.bitfields)
+                {
+                    std::println(p_file,
+                                 "#define {0} {1}::{2}::{3}::{4}",
+                                 bitfield.name.macro,
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 bitfield.name.default_);
+                }
+                for (const auto& bitfield : reg.linear.rw.bitfields)
+                {
+                    std::println(p_file,
+                                 "#define {0} {1}::{2}::{3}::{4}",
+                                 bitfield.name.macro,
+                                 peripherial_namespace,
+                                 peripheral.name,
+                                 reg.name,
+                                 bitfield.name.default_);
                 }
             }
         }
