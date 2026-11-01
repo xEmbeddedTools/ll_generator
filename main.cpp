@@ -593,15 +593,32 @@ int main(int argc, char* argv[])
 
                     UniversalDeviceDescriptor::Bus::Peripheral::Register::Looped looped_register(looped_field_node);
 
+                    std::uint32_t mask = 0u;
                     for (std::size_t enum_index = 0u; enum_index < enums_node.elements_count; enum_index++)
                     {
                         const auto enum_node = enums_node.get<xjson::Document::Object>(enum_index);
 
                         UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Enum en(enum_node);
                         looped_register.enums.emplace_back(en);
+
+                        mask = mask | (en.value << looped_register.offset);
+                    }
+
+                    for (std::size_t i = 0; i < looped_register.count; i++)
+                    {
+                        mask = mask | (mask << (i * looped_register.width));
                     }
 
                     reg.looped = looped_register;
+
+                    if ("ro" == looped_register.access || "rw" == looped_register.access)
+                    {
+                        reg.read_mask = mask;
+                    }
+                    if ("wo" == looped_register.access || "rw" == looped_register.access)
+                    {
+                        reg.write_mask = mask;
+                    }
                 }
 
                 peripheral.registers.emplace_back(reg);
@@ -937,26 +954,28 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "operator ROData() const");
                         std::println(p_file, "{{");
-                        std::println(p_file, "return ROData{{}}; // add read mask");
+                        std::println(p_file, "return static_cast<ROData>(this->data & read_mask);");
                         std::println(p_file, "}}");
                     }
                     if ("wo" == reg.looped.access || false == reg.linear.wo.is_empty())
                     {
                         std::println(p_file, "operator WOData() const");
                         std::println(p_file, "{{");
-                        std::println(p_file, "return WOData{{}}; // add write mask");
+                        std::println(p_file, "return static_cast<WOData>(this->data & write_mask);");
                         std::println(p_file, "}}");
                     }
                     if ("rw" == reg.looped.access || false == reg.linear.rw.is_empty())
                     {
                         std::println(p_file, "operator RWData() const");
                         std::println(p_file, "{{");
-                        std::println(p_file, "return RWData{{}}; // add read / write mask");
+                        std::println(p_file, "return static_cast<RWData>(this->data & (read_mask | write_mask));");
                         std::println(p_file, "}}");
                     }
 
                     std::println(p_file, "private:");
                     std::println(p_file, "volatile {} data;", get_storage_type(reg.width));
+                    std::println(p_file, "constexpr static std::uint32_t read_mask = 0x{0:X}u;", reg.read_mask);
+                    std::println(p_file, "constexpr static std::uint32_t write_mask = 0x{0:X}u;", reg.write_mask);
                     std::println(p_file, "}}{};", to_lower(reg.name));
                 }
 
@@ -1271,21 +1290,21 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "operator ROData() const");
                         std::println(p_file, "{{");
-                        std::println(p_file, "return ROData{{}}; // add read mask");
+                        std::println(p_file, "return static_cast<ROData>(this->data & read_mask);");
                         std::println(p_file, "}}");
                     }
                     if (false == reg.linear.wo.is_empty())
                     {
                         std::println(p_file, "operator WOData() const");
                         std::println(p_file, "{{");
-                        std::println(p_file, "return WOData{{}}; // add write mask");
+                        std::println(p_file, "return static_cast<WOData>(this->data & write_mask);");
                         std::println(p_file, "}}");
                     }
                     if (false == reg.linear.rw.is_empty())
                     {
                         std::println(p_file, "operator RWData() const");
                         std::println(p_file, "{{");
-                        std::println(p_file, "return RWData{{}}; // add read / write mask");
+                        std::println(p_file, "return static_cast<RWData>(this->data & (read_mask | write_mask));");
                         std::println(p_file, "}}");
                     }
 
