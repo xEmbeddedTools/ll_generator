@@ -808,6 +808,32 @@ int main(int argc, char* argv[])
                                 }
                             }
                         }
+
+                        if (false == reg.linear.wo.is_empty())
+                        {
+                            std::println(p_file, "template<typename T> static constexpr bool is_wo_field_v = false;");
+                        }
+                        if (false == reg.linear.ro.is_empty())
+                        {
+                            std::println(p_file, "template<typename T> static constexpr bool is_ro_field_v = false;");
+                        }
+                        if (false == reg.linear.rw.is_empty())
+                        {
+                            std::println(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;");
+                        }
+                    }
+
+                    if (false == reg.linear.wo.is_empty())
+                    {
+                        std::println(p_file, "enum class WOData : {0};", get_storage_type(reg.width));
+                    }
+                    if (false == reg.linear.ro.is_empty())
+                    {
+                        std::println(p_file, "enum class ROData : {0};", get_storage_type(reg.width));
+                    }
+                    if (false == reg.linear.rw.is_empty())
+                    {
+                        std::println(p_file, "enum class RWData : {0};", get_storage_type(reg.width));
                     }
 
                     std::println(p_file, "}};");
@@ -844,6 +870,7 @@ int main(int argc, char* argv[])
                 std::println(p_file, "}};");
                 std::print(p_file, "\n");
 
+                // indexed object
                 std::println(p_file, "template<typename Indexer> requires std::is_enum<Indexer>::value");
                 std::println(p_file, "struct Object");
                 std::println(p_file, "{{");
@@ -852,7 +879,6 @@ int main(int argc, char* argv[])
                     std::println(p_file, "// {}", reg.description);
                     std::println(p_file, "struct {}", reg.name);
                     std::println(p_file, "{{");
-                    std::println(p_file, "enum class Data : {0};", get_storage_type(reg.width));
 
                     if ("wo" == reg.looped.access || false == reg.linear.wo.is_empty())
                     {
@@ -871,11 +897,23 @@ int main(int argc, char* argv[])
 
                     if ("wo" == reg.looped.access || false == reg.linear.wo.is_empty())
                     {
-                        std::println(p_file, "{0}& operator = (WOData data_a)", reg.name);
-                        std::println(p_file, "{{");
-                        std::println(p_file, "this->data = static_cast<{0}>(data_a);", get_storage_type(reg.width));
-                        std::println(p_file, "return *this;");
-                        std::println(p_file, "}}");
+                        if ("wo" == reg.looped.access)
+                        {
+                            std::println(p_file, "{0}& operator = (WOData data_a)", reg.name);
+                            std::println(p_file, "{{");
+                            std::println(p_file, "this->data = static_cast<{0}>(data_a);", get_storage_type(reg.width));
+                            std::println(p_file, "return *this;");
+                            std::println(p_file, "}}");
+                        }
+
+                        if (false == reg.linear.wo.is_empty())
+                        {
+                            std::println(p_file, "{1}& operator = ({0}::{1}::WOData data_a)", peripheral.name, reg.name);
+                            std::println(p_file, "{{");
+                            std::println(p_file, "this->data = static_cast<{0}>(data_a);", get_storage_type(reg.width));
+                            std::println(p_file, "return *this;");
+                            std::println(p_file, "}}");
+                        }
                     }
                     if ("rw" == reg.looped.access || false == reg.linear.rw.is_empty())
                     {
@@ -884,6 +922,15 @@ int main(int argc, char* argv[])
                         std::println(p_file, "this->data = static_cast<{0}>(data_a);", get_storage_type(reg.width));
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
+
+                        if (false == reg.linear.rw.is_empty())
+                        {
+                            std::println(p_file, "{1}& operator = ({0}::{1}::RWData data_a)", peripheral.name, reg.name);
+                            std::println(p_file, "{{");
+                            std::println(p_file, "this->data = static_cast<{0}>(data_a);", get_storage_type(reg.width));
+                            std::println(p_file, "return *this;");
+                            std::println(p_file, "}}");
+                        }
                     }
 
                     if ("ro" == reg.looped.access || false == reg.linear.ro.is_empty())
@@ -1275,36 +1322,33 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "template<> constexpr bool {0}::{1}::is_ro_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
                         std::println(p_file, "template<> constexpr bool {0}::{1}::is_ro_field_v<{0}::{1}::ROData> = true;", peripheral.name, reg.name);
+                    }
 
-                        if (false == reg.linear.ro.flags.empty())
+                    if (false == reg.linear.ro.flags.empty())
+                    {
+                        std::println(p_file, "template<> constexpr bool {0}::{1}::is_ro_field_v<{0}::{1}::ROFlag> = true;", peripheral.name, reg.name);
+                    }
+                    if (false == reg.linear.ro.enums.empty())
+                    {
+                        for (const auto& en : reg.linear.ro.enums)
                         {
-                            std::println(p_file, "template<> constexpr bool {0}::{1}::is_ro_field_v<{0}::{1}::ROFlag> = true;", peripheral.name, reg.name);
-                        }
-                        if (false == reg.linear.ro.enums.empty())
-                        {
-                            for (const auto& en : reg.linear.ro.enums)
-                            {
-                                std::println(p_file,
-                                             "template<> constexpr bool {0}::{1}::is_ro_field_v<{0}::{1}::{2}> = true;",
-                                             peripheral.name,
-                                             reg.name,
-                                             en.name.default_);
-                            }
-                        }
-                        if (false == reg.linear.ro.bitfields.empty())
-                        {
-                            for (const auto& bitfield : reg.linear.ro.bitfields)
-                            {
-                                std::println(p_file,
-                                             "template<> constexpr bool {0}::{1}::is_ro_field_v<{0}::{1}::{2}> = true;",
-                                             peripheral.name,
-                                             reg.name,
-                                             bitfield.name.default_);
-                            }
+                            std::println(p_file,
+                                         "template<> constexpr bool {0}::{1}::is_ro_field_v<{0}::{1}::{2}> = true;",
+                                         peripheral.name,
+                                         reg.name,
+                                         en.name.default_);
                         }
                     }
-                    else // looped register
+                    if (false == reg.linear.ro.bitfields.empty())
                     {
+                        for (const auto& bitfield : reg.linear.ro.bitfields)
+                        {
+                            std::println(p_file,
+                                         "template<> constexpr bool {0}::{1}::is_ro_field_v<{0}::{1}::{2}> = true;",
+                                         peripheral.name,
+                                         reg.name,
+                                         bitfield.name.default_);
+                        }
                     }
                 }
                 if (false == reg.linear.wo.is_empty())
@@ -1313,32 +1357,32 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "template<> constexpr bool {0}::{1}::is_wo_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
                         std::println(p_file, "template<> constexpr bool {0}::{1}::is_wo_field_v<{0}::{1}::WOData> = true;", peripheral.name, reg.name);
+                    }
 
-                        if (false == reg.linear.wo.flags.empty())
+                    if (false == reg.linear.wo.flags.empty())
+                    {
+                        std::println(p_file, "template<> constexpr bool {0}::{1}::is_wo_field_v<{0}::{1}::WOFlag> = true;", peripheral.name, reg.name);
+                    }
+                    if (false == reg.linear.wo.enums.empty())
+                    {
+                        for (const auto& en : reg.linear.wo.enums)
                         {
-                            std::println(p_file, "template<> constexpr bool {0}::{1}::is_wo_field_v<{0}::{1}::WOFlag> = true;", peripheral.name, reg.name);
+                            std::println(p_file,
+                                         "template<> constexpr bool {0}::{1}::is_wo_field_v<{0}::{1}::{2}> = true;",
+                                         peripheral.name,
+                                         reg.name,
+                                         en.name.default_);
                         }
-                        if (false == reg.linear.wo.enums.empty())
+                    }
+                    if (false == reg.linear.wo.bitfields.empty())
+                    {
+                        for (const auto& bitfield : reg.linear.wo.bitfields)
                         {
-                            for (const auto& en : reg.linear.wo.enums)
-                            {
-                                std::println(p_file,
-                                             "template<> constexpr bool {0}::{1}::is_wo_field_v<{0}::{1}::{2}> = true;",
-                                             peripheral.name,
-                                             reg.name,
-                                             en.name.default_);
-                            }
-                        }
-                        if (false == reg.linear.wo.bitfields.empty())
-                        {
-                            for (const auto& bitfield : reg.linear.wo.bitfields)
-                            {
-                                std::println(p_file,
-                                             "template<> constexpr bool {0}::{1}::is_wo_field_v<{0}::{1}::{2}> = true;",
-                                             peripheral.name,
-                                             reg.name,
-                                             bitfield.name.default_);
-                            }
+                            std::println(p_file,
+                                         "template<> constexpr bool {0}::{1}::is_wo_field_v<{0}::{1}::{2}> = true;",
+                                         peripheral.name,
+                                         reg.name,
+                                         bitfield.name.default_);
                         }
                     }
                 }
@@ -1348,53 +1392,47 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "template<> constexpr bool {0}::{1}::is_rw_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
                         std::println(p_file, "template<> constexpr bool {0}::{1}::is_rw_field_v<{0}::{1}::RWData> = true;", peripheral.name, reg.name);
+                    }
 
-                        if (false == reg.linear.rw.flags.empty())
+                    if (false == reg.linear.rw.flags.empty())
+                    {
+                        std::println(p_file, "template<> constexpr bool {0}::{1}::is_rw_field_v<{0}::{1}::RWFlag> = true;", peripheral.name, reg.name);
+                    }
+                    if (false == reg.linear.rw.enums.empty())
+                    {
+                        for (const auto& en : reg.linear.rw.enums)
                         {
-                            std::println(p_file, "template<> constexpr bool {0}::{1}::is_rw_field_v<{0}::{1}::RWFlag> = true;", peripheral.name, reg.name);
-                        }
-                        if (false == reg.linear.rw.enums.empty())
-                        {
-                            for (const auto& en : reg.linear.rw.enums)
-                            {
-                                std::println(p_file,
-                                             "template<> constexpr bool {0}::{1}::is_rw_field_v<{0}::{1}::{2}> = true;",
-                                             peripheral.name,
-                                             reg.name,
-                                             en.name.default_);
-                            }
-                        }
-                        if (false == reg.linear.rw.bitfields.empty())
-                        {
-                            for (const auto& bitfield : reg.linear.rw.bitfields)
-                            {
-                                std::println(p_file,
-                                             "template<> constexpr bool {0}::{1}::is_rw_field_v<{0}::{1}::{2}> = true;",
-                                             peripheral.name,
-                                             reg.name,
-                                             bitfield.name.default_);
-                            }
+                            std::println(p_file,
+                                         "template<> constexpr bool {0}::{1}::is_rw_field_v<{0}::{1}::{2}> = true;",
+                                         peripheral.name,
+                                         reg.name,
+                                         en.name.default_);
                         }
                     }
-                    else // looped register
+                    if (false == reg.linear.rw.bitfields.empty())
                     {
+                        for (const auto& bitfield : reg.linear.rw.bitfields)
+                        {
+                            std::println(p_file,
+                                         "template<> constexpr bool {0}::{1}::is_rw_field_v<{0}::{1}::{2}> = true;",
+                                         peripheral.name,
+                                         reg.name,
+                                         bitfield.name.default_);
+                        }
                     }
                 }
 
-                if (false == reg.is_looped())
+                if (false == reg.linear.ro.is_empty())
                 {
-                    if (false == reg.linear.ro.is_empty())
-                    {
-                        std::println(p_file, "template<typename Field> concept {0}_{1}_RO = {0}::{1}::is_ro_field_v<Field>;", peripheral.name, reg.name);
-                    }
-                    if (false == reg.linear.wo.is_empty())
-                    {
-                        std::println(p_file, "template<typename Field> concept {0}_{1}_WO = {0}::{1}::is_wo_field_v<Field>;", peripheral.name, reg.name);
-                    }
-                    if (false == reg.linear.rw.is_empty())
-                    {
-                        std::println(p_file, "template<typename Field> concept {0}_{1}_RW = {0}::{1}::is_rw_field_v<Field>;", peripheral.name, reg.name);
-                    }
+                    std::println(p_file, "template<typename Field> concept {0}_{1}_RO = {0}::{1}::is_ro_field_v<Field>;", peripheral.name, reg.name);
+                }
+                if (false == reg.linear.wo.is_empty())
+                {
+                    std::println(p_file, "template<typename Field> concept {0}_{1}_WO = {0}::{1}::is_wo_field_v<Field>;", peripheral.name, reg.name);
+                }
+                if (false == reg.linear.rw.is_empty())
+                {
+                    std::println(p_file, "template<typename Field> concept {0}_{1}_RW = {0}::{1}::is_rw_field_v<Field>;", peripheral.name, reg.name);
                 }
             }
         }
@@ -1505,6 +1543,46 @@ int main(int argc, char* argv[])
                             std::println(p_file, "}}");
                         }
                     }
+
+                    if (false == reg.linear.rw.is_empty())
+                    {
+                        std::println(p_file,
+                                     "template<{0}::{1}_{2}_RW Left, {0}::{1}_{2}_RW Right>constexpr inline auto operator | (Left left_a, Right right_a)",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                        std::println(p_file, "{{");
+                        std::println(p_file, "using UT = std::underlying_type<{0}::{1}::{2}::RWData>::type;", peripherial_namespace, peripheral.name, reg.name);
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::RWData>(static_cast<UT>(left_a) | static_cast<UT>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                        std::println(p_file, "}}");
+                        std::println(p_file,
+                                     "template<{0}::{1}_{2}_RW Left, {0}::{1}_{2}_RW Right>constexpr inline auto operator & (Left left_a, Right right_a)",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                        std::println(p_file, "{{");
+                        std::println(p_file, "using UT = std::underlying_type<{0}::{1}::{2}::RWData>::type;", peripherial_namespace, peripheral.name, reg.name);
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}::{2}::RWData>(static_cast<UT>(left_a) & static_cast<UT>(right_a));",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                        std::println(p_file, "}}");
+
+                        std::println(p_file,
+                                     "template<{0}::{1}_{2}_RW Left, {0}::{1}_{2}_RW Right>constexpr inline auto operator == (Left left_a, Right right_a)",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                        std::println(p_file, "{{");
+                        std::println(p_file, "using UT = std::underlying_type<{0}::{1}::{2}::RWData>::type;", peripherial_namespace, peripheral.name, reg.name);
+                        std::println(p_file, "return (static_cast<UT>(left_a) == static_cast<UT>(right_a));", peripherial_namespace, peripheral.name, reg.name);
+                        std::println(p_file, "}}");
+                    }
                 }
             }
             else
@@ -1599,7 +1677,8 @@ int main(int argc, char* argv[])
                         std::println(p_file, "{{");
                         std::println(p_file, "using UT = std::underlying_type<{0}::{1}::{2}::RWData>::type;", peripherial_namespace, peripheral.name, reg.name);
                         std::println(p_file,
-                                     "return static_cast<{0}::{1}::{2}::RWData>(static_cast<UT>(left_a) | static_cast<UT>(right_a));",
+                                     "return static_cast<{0}::{1}::{2}::RWData>(static_cast<UT>(static_cast<{0}::{1}::{2}::RWData>(left_a)) | "
+                                     "static_cast<UT>(static_cast<{0}::{1}::{2}::RWData>(right_a)));",
                                      peripherial_namespace,
                                      peripheral.name,
                                      reg.name);
@@ -1612,10 +1691,12 @@ int main(int argc, char* argv[])
                         std::println(p_file, "{{");
                         std::println(p_file, "using UT = std::underlying_type<{0}::{1}::{2}::RWData>::type;", peripherial_namespace, peripheral.name, reg.name);
                         std::println(p_file,
-                                     "return static_cast<{0}::{1}::{2}::RWData>(static_cast<UT>(left_a) & static_cast<UT>(right_a));",
+                                     "return static_cast<{0}::{1}::{2}::RWData>(static_cast<UT>(static_cast<{0}::{1}::{2}::RWData>(left_a)) & "
+                                     "static_cast<UT>(static_cast<{0}::{1}::{2}::RWData>(right_a)));",
                                      peripherial_namespace,
                                      peripheral.name,
                                      reg.name);
+
                         std::println(p_file, "}}");
 
                         std::println(p_file,
