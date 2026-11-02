@@ -698,156 +698,186 @@ int main(int argc, char* argv[])
 
                 for (const auto& reg : peripheral.registers)
                 {
-                    std::println(p_file, "// {}", reg.description);
-                    std::println(p_file, "struct {}", reg.name);
-                    std::println(p_file, "{{");
-
-                    // looped flags
-                    std::println(p_file,
-                                 "enum class {0}Looped : {1}{2}",
-                                 to_upper(reg.looped.access),
-                                 get_storage_type(reg.width),
-                                 true == reg.looped.enums.empty() ? ";" : "");
-                    if (false == reg.looped.enums.empty())
+                    if (false == reg.linear.is_empty())
                     {
+                        std::println(p_file, "// {}", reg.description);
+                        std::println(p_file, "struct {}", reg.name);
                         std::println(p_file, "{{");
-                        for (const auto& field : reg.looped.enums)
+
+                        // looped flags
+                        std::println(p_file,
+                                     "enum class {0}Looped : {1}{2}",
+                                     to_upper(reg.looped.access),
+                                     get_storage_type(reg.width),
+                                     true == reg.looped.enums.empty() ? ";" : "");
+                        if (false == reg.looped.enums.empty())
                         {
-                            std::println(p_file, "{0} = {1}u{2}", field.name.default_, field.value, &field != &(reg.looped.enums.back()) ? "," : "");
+                            std::println(p_file, "{{");
+                            for (const auto& field : reg.looped.enums)
+                            {
+                                std::println(p_file, "{0} = {1}u{2}", field.name.default_, field.value, &field != &(reg.looped.enums.back()) ? "," : "");
+                            }
+                            std::println(p_file, "}};");
+                        }
+
+                        std::println(p_file, "using enum {0}Looped;", to_upper(reg.looped.access));
+
+                        // (1)
+                        if (false == reg.linear.ro.is_empty() || false == reg.linear.wo.is_empty() || false == reg.linear.rw.is_empty())
+                        {
+                            if (false == reg.linear.ro.is_empty())
+                            {
+                                if (false == reg.linear.ro.flags.empty())
+                                {
+                                    std::println(p_file, "enum class ROFlag : {}", get_storage_type(reg.width));
+                                    std::println(p_file, "{{");
+                                    for (const auto& field : reg.linear.rw.flags)
+                                    {
+                                        std::println(p_file,
+                                                     "{0} = 0x1u << {1}u{2}",
+                                                     field.name.default_,
+                                                     field.offset,
+                                                     &field != &(reg.linear.rw.flags.back()) ? "," : "");
+                                    }
+                                    std::println(p_file, "}};");
+                                    std::println(p_file, "using enum ROFlag;");
+                                }
+                                if (false == reg.linear.ro.enums.empty())
+                                {
+                                    // TODO implement
+                                }
+                                if (false == reg.linear.ro.bitfields.empty())
+                                {
+                                    // TODO implement
+                                }
+                            }
+                            if (false == reg.linear.wo.is_empty())
+                            {
+                                if (false == reg.linear.wo.flags.empty())
+                                {
+                                    std::println(p_file, "enum class WOFlag : {}", get_storage_type(reg.width));
+                                    std::println(p_file, "{{");
+                                    for (const auto& field : reg.linear.rw.flags)
+                                    {
+                                        std::println(p_file,
+                                                     "{0} = 0x1u << {1}u{2}",
+                                                     field.name.default_,
+                                                     field.offset,
+                                                     &field != &(reg.linear.rw.flags.back()) ? "," : "");
+                                    }
+                                    std::println(p_file, "}};");
+                                    std::println(p_file, "using enum WOFlag;");
+                                }
+                                if (false == reg.linear.wo.enums.empty())
+                                {
+                                    // TODO implement
+                                }
+                                if (false == reg.linear.wo.bitfields.empty())
+                                {
+                                    // TODO implement
+                                }
+                            }
+                            if (false == reg.linear.rw.is_empty())
+                            {
+                                if (false == reg.linear.rw.flags.empty())
+                                {
+                                    std::println(p_file, "enum class RWFlag : {}", get_storage_type(reg.width));
+                                    std::println(p_file, "{{");
+                                    for (const auto& field : reg.linear.rw.flags)
+                                    {
+                                        std::println(p_file,
+                                                     "{0} = 0x1u << {1}u{2}",
+                                                     field.name.default_,
+                                                     field.offset,
+                                                     &field != &(reg.linear.rw.flags.back()) ? "," : "");
+                                    }
+                                    std::println(p_file, "}};");
+
+                                    std::println(p_file, "using enum RWFlag;");
+                                }
+                                if (false == reg.linear.rw.enums.empty())
+                                {
+                                    for (const auto& en : reg.linear.rw.enums)
+                                    {
+                                        std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(reg.width));
+                                        std::println(p_file, "{{");
+                                        for (const auto& field : en.enums)
+                                        {
+                                            std::println(p_file,
+                                                         "{0} = {1}u << {2}u{3} // {4}",
+                                                         field.name.default_,
+                                                         field.value,
+                                                         en.offset,
+                                                         &field != &(en.enums.back()) ? "," : "",
+                                                         field.description);
+                                        }
+                                        std::println(p_file, "}};");
+                                    }
+                                }
+                                if (false == reg.linear.rw.bitfields.empty())
+                                {
+                                    for (const auto& bitfield : reg.linear.rw.bitfields)
+                                    {
+                                        std::println(p_file, "struct {}", bitfield.name.default_);
+                                        std::println(p_file, "{{");
+                                        std::println(p_file, "{0}({1} value_a)", bitfield.name.default_, get_storage_type(reg.width));
+                                        std::println(p_file, ": value(value_a)");
+                                        std::println(p_file, "{{");
+                                        std::println(p_file, "}}");
+                                        std::println(p_file, "operator RWData() const");
+                                        std::println(p_file, "{{");
+                                        std::println(p_file, "return static_cast<RWData>(this->value);");
+                                        std::println(p_file, "}}");
+                                        std::println(p_file, "private:");
+                                        std::println(p_file, "{0} value;", get_storage_type(reg.width));
+                                        std::println(p_file, "}};");
+                                    }
+                                }
+                            }
+
+                            if (false == reg.linear.wo.is_empty())
+                            {
+                                std::println(p_file, "template<typename T> static constexpr bool is_wo_field_v = false;");
+                            }
+                            if (false == reg.linear.ro.is_empty())
+                            {
+                                std::println(p_file, "template<typename T> static constexpr bool is_ro_field_v = false;");
+                            }
+                            if (false == reg.linear.rw.is_empty())
+                            {
+                                std::println(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;");
+                            }
+                        }
+
+                        if (false == reg.linear.wo.is_empty())
+                        {
+                            std::println(p_file, "enum class WOData : {0};", get_storage_type(reg.width));
+                        }
+                        if (false == reg.linear.ro.is_empty())
+                        {
+                            std::println(p_file, "enum class ROData : {0};", get_storage_type(reg.width));
+                        }
+                        if (false == reg.linear.rw.is_empty())
+                        {
+                            std::println(p_file, "enum class RWData : {0};", get_storage_type(reg.width));
+                        }
+
+                        std::println(p_file, "}};");
+                    }
+                    else
+                    {
+                        std::println(p_file, "// {0}", reg.description);
+                        std::println(p_file, "enum class {}", reg.name);
+                        std::println(p_file, "{{");
+                        if (false == reg.looped.enums.empty())
+                        {
+                            for (const auto& field : reg.looped.enums)
+                            {
+                                std::println(p_file, "{0} = {1}u{2}", field.name.default_, field.value, &field != &(reg.looped.enums.back()) ? "," : "");
+                            }
                         }
                         std::println(p_file, "}};");
                     }
-
-                    std::println(p_file, "using enum {0}Looped;", to_upper(reg.looped.access));
-
-                    // (1)
-                    if (false == reg.linear.ro.is_empty() || false == reg.linear.wo.is_empty() || false == reg.linear.rw.is_empty())
-                    {
-                        if (false == reg.linear.ro.is_empty())
-                        {
-                            if (false == reg.linear.ro.flags.empty())
-                            {
-                                std::println(p_file, "enum class ROFlag : {}", get_storage_type(reg.width));
-                                std::println(p_file, "{{");
-                                for (const auto& field : reg.linear.rw.flags)
-                                {
-                                    std::println(
-                                        p_file, "{0} = 0x1u << {1}u{2}", field.name.default_, field.offset, &field != &(reg.linear.rw.flags.back()) ? "," : "");
-                                }
-                                std::println(p_file, "}};");
-                                std::println(p_file, "using enum ROFlag;");
-                            }
-                            if (false == reg.linear.ro.enums.empty())
-                            {
-                            }
-                            if (false == reg.linear.ro.bitfields.empty())
-                            {
-                            }
-                        }
-                        if (false == reg.linear.wo.is_empty())
-                        {
-                            if (false == reg.linear.wo.flags.empty())
-                            {
-                                std::println(p_file, "enum class WOFlag : {}", get_storage_type(reg.width));
-                                std::println(p_file, "{{");
-                                for (const auto& field : reg.linear.rw.flags)
-                                {
-                                    std::println(
-                                        p_file, "{0} = 0x1u << {1}u{2}", field.name.default_, field.offset, &field != &(reg.linear.rw.flags.back()) ? "," : "");
-                                }
-                                std::println(p_file, "}};");
-                                std::println(p_file, "using enum WOFlag;");
-                            }
-                            if (false == reg.linear.wo.enums.empty())
-                            {
-                            }
-                            if (false == reg.linear.wo.bitfields.empty())
-                            {
-                            }
-                        }
-                        if (false == reg.linear.rw.is_empty())
-                        {
-                            if (false == reg.linear.rw.flags.empty())
-                            {
-                                std::println(p_file, "enum class RWFlag : {}", get_storage_type(reg.width));
-                                std::println(p_file, "{{");
-                                for (const auto& field : reg.linear.rw.flags)
-                                {
-                                    std::println(
-                                        p_file, "{0} = 0x1u << {1}u{2}", field.name.default_, field.offset, &field != &(reg.linear.rw.flags.back()) ? "," : "");
-                                }
-                                std::println(p_file, "}};");
-
-                                std::println(p_file, "using enum RWFlag;");
-                            }
-                            if (false == reg.linear.rw.enums.empty())
-                            {
-                                for (const auto& en : reg.linear.rw.enums)
-                                {
-                                    std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(reg.width));
-                                    std::println(p_file, "{{");
-                                    for (const auto& field : en.enums)
-                                    {
-                                        std::println(p_file,
-                                                     "{0} = {1}u << {2}u{3} // {4}",
-                                                     field.name.default_,
-                                                     field.value,
-                                                     en.offset,
-                                                     &field != &(en.enums.back()) ? "," : "",
-                                                     field.description);
-                                    }
-                                    std::println(p_file, "}};");
-                                }
-                            }
-                            if (false == reg.linear.rw.bitfields.empty())
-                            {
-                                for (const auto& bitfield : reg.linear.rw.bitfields)
-                                {
-                                    std::println(p_file, "struct {}", bitfield.name.default_);
-                                    std::println(p_file, "{{");
-                                    std::println(p_file, "{0}({1} value_a)", bitfield.name.default_, get_storage_type(reg.width));
-                                    std::println(p_file, ": value(value_a)");
-                                    std::println(p_file, "{{");
-                                    std::println(p_file, "}}");
-                                    std::println(p_file, "operator RWData() const");
-                                    std::println(p_file, "{{");
-                                    std::println(p_file, "return static_cast<RWData>(this->value);");
-                                    std::println(p_file, "}}");
-                                    std::println(p_file, "private:");
-                                    std::println(p_file, "{0} value;", get_storage_type(reg.width));
-                                    std::println(p_file, "}};");
-                                }
-                            }
-                        }
-
-                        if (false == reg.linear.wo.is_empty())
-                        {
-                            std::println(p_file, "template<typename T> static constexpr bool is_wo_field_v = false;");
-                        }
-                        if (false == reg.linear.ro.is_empty())
-                        {
-                            std::println(p_file, "template<typename T> static constexpr bool is_ro_field_v = false;");
-                        }
-                        if (false == reg.linear.rw.is_empty())
-                        {
-                            std::println(p_file, "template<typename T> static constexpr bool is_rw_field_v = false;");
-                        }
-                    }
-
-                    if (false == reg.linear.wo.is_empty())
-                    {
-                        std::println(p_file, "enum class WOData : {0};", get_storage_type(reg.width));
-                    }
-                    if (false == reg.linear.ro.is_empty())
-                    {
-                        std::println(p_file, "enum class ROData : {0};", get_storage_type(reg.width));
-                    }
-                    if (false == reg.linear.rw.is_empty())
-                    {
-                        std::println(p_file, "enum class RWData : {0};", get_storage_type(reg.width));
-                    }
-
-                    std::println(p_file, "}};");
                 }
 
                 std::print(p_file, "\n");
@@ -861,7 +891,12 @@ int main(int argc, char* argv[])
                     std::println(p_file, "{{");
                     if ("rw" == reg.looped.access || "wo" == reg.looped.access)
                     {
-                        std::println(p_file, "auto& operator = ({0}::{1}Looped enum_a)", reg.name, to_upper(reg.looped.access));
+                        std::println(p_file,
+                                     "auto& operator = ({0}{3}{1}{2} enum_a)",
+                                     reg.name,
+                                     false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                     false == reg.linear.is_empty() ? "Looped" : "",
+                                     false == reg.linear.is_empty() ? "::" : "");
                         std::println(p_file, "{{");
                         std::println(
                             p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
@@ -877,17 +912,24 @@ int main(int argc, char* argv[])
 
                     if ("rw" == reg.looped.access || "ro" == reg.looped.access)
                     {
-                        std::println(p_file, "operator {0}::{1}Looped() const", reg.name, to_upper(reg.looped.access));
+                        std::println(p_file,
+                                     "operator {0}{3}{1}{2}() const",
+                                     reg.name,
+                                     false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                     false == reg.linear.is_empty() ? "Looped" : "",
+                                     false == reg.linear.is_empty() ? "::" : "");
                         std::println(p_file, "{{");
                         std::println(
                             p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
-                        std::println(p_file, "volatile {0}* p_r = p_this->p_peripheral->{1}.get_ptr();", get_storage_type(reg.width), to_lower(reg.name));
+                        std::println(p_file, "volatile {0}* p_r = p_this->p_object->{1}.get_ptr();", get_storage_type(reg.width), to_lower(reg.name));
                         std::println(p_file,
-                                     "return static_cast<{0}::{1}Looped>(((*p_r) >> (p_this->index * {2}u)) & 0x{3:X}u);",
+                                     "return static_cast<{0}{5}{1}{4}>(((*p_r) >> (p_this->index * {2}u)) & 0x{3:X}u);",
                                      reg.name,
-                                     to_upper(reg.looped.access),
+                                     false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
                                      reg.looped.width,
-                                     get_bitmask(reg.looped.width));
+                                     get_bitmask(reg.looped.width),
+                                     false == reg.linear.is_empty() ? "Looped" : "",
+                                     false == reg.linear.is_empty() ? "::" : "");
                         std::println(p_file, "}}");
                     }
 
@@ -1508,20 +1550,23 @@ int main(int argc, char* argv[])
                             if ("wo" == reg.looped.access || "rw" == reg.looped.access)
                             {
                                 std::println(p_file,
-                                             "constexpr inline auto operator << ({0}::{1}::{2}::{3}Looped left_a, {0}::{1}::{4} right_a)",
+                                             "constexpr inline auto operator << ({0}::{1}::{2}{6}{3}{5} left_a, {0}::{1}::{4} right_a)",
                                              peripherial_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             to_upper(reg.looped.access),
-                                             instance.name.default_);
+                                             true == reg.linear.is_empty() ? "" : to_upper(reg.looped.access),
+                                             instance.name.default_,
+                                             true == reg.linear.is_empty() ? "" : "Looped",
+                                             true == reg.linear.is_empty() ? "" : "::");
                                 std::println(p_file, "{{");
                                 std::println(p_file,
-                                             "using UL = std::underlying_type<{0}::{1}::{2}::{3}Looped>::type;",
+                                             "using UL = std::underlying_type<{0}::{1}::{2}{5}{3}{4}>::type;",
                                              peripherial_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             to_upper(reg.looped.access),
-                                             instance.name.default_);
+                                             true == reg.linear.is_empty() ? "" : to_upper(reg.looped.access),
+                                             true == reg.linear.is_empty() ? "" : "Looped",
+                                             true == reg.linear.is_empty() ? "" : "::");
                                 std::println(p_file,
                                              "using UR = std::underlying_type<{0}::{1}::{2}>::type;",
                                              peripherial_namespace,

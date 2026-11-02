@@ -131,6 +131,11 @@ struct UniversalDeviceDescriptor
                     Fields wo;
                     Fields ro;
                     Fields rw;
+
+                    bool is_empty() const
+                    {
+                        return wo.is_empty() && ro.is_empty() && rw.is_empty();
+                    }
                 } linear;
                 struct Looped
                 {
