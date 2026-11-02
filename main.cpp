@@ -863,6 +863,14 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "auto& operator = ({0}::{1}Looped enum_a)", reg.name, to_upper(reg.looped.access));
                         std::println(p_file, "{{");
+                        std::println(
+                            p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
+                        std::println(p_file, "volatile {0}* p_r = p_this->p_object->{1}.get_ptr();", get_storage_type(reg.width), to_lower(reg.name));
+                        std::println(p_file,
+                                     "bit::flag::set(p_r, 0x{0:X}u << (p_this->index * {1}), static_cast<{2}>(enum_a) << (p_this->index * {1}u));",
+                                     get_bitmask(reg.looped.width),
+                                     reg.looped.width,
+                                     get_storage_type(reg.width));
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
                     }
@@ -871,7 +879,15 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "operator {0}::{1}Looped() const", reg.name, to_upper(reg.looped.access));
                         std::println(p_file, "{{");
-                        std::println(p_file, "return {{}};");
+                        std::println(
+                            p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
+                        std::println(p_file, "volatile {0}* p_r = p_this->p_peripheral->{1}.get_ptr();", get_storage_type(reg.width), to_lower(reg.name));
+                        std::println(p_file,
+                                     "return static_cast<{0}::{1}Looped>(((*p_r) >> (p_this->index * {2}u)) & 0x{3:X}u);",
+                                     reg.name,
+                                     to_upper(reg.looped.access),
+                                     reg.looped.width,
+                                     get_bitmask(reg.looped.width));
                         std::println(p_file, "}}");
                     }
 
@@ -882,6 +898,11 @@ int main(int argc, char* argv[])
                 std::println(p_file, ": p_object(p_object_a),");
                 std::println(p_file, "index(index_a)");
                 std::println(p_file, "{{");
+                std::println(p_file, "}}");
+                std::println(p_file, " template<auto MemberPtr, typename Child> static uintptr_t get_parent_address(const Child* p_child_a)");
+                std::println(p_file, "{{");
+                std::println(p_file, "const std::size_t offset = reinterpret_cast<std::size_t>(&(reinterpret_cast<Instance*>(0)->*MemberPtr));");
+                std::println(p_file, "return reinterpret_cast<uintptr_t>(p_child_a) - offset;");
                 std::println(p_file, "}}");
                 std::println(p_file, "Object<Indexer> *p_object = nullptr;");
                 std::println(p_file, "std::size_t index;");
@@ -976,9 +997,16 @@ int main(int argc, char* argv[])
                     }
 
                     std::println(p_file, "private:");
-                    std::println(p_file, "volatile {} data;", get_storage_type(reg.width));
+
+                    std::println(p_file, "volatile {0}* get_ptr()", get_storage_type(reg.width));
+                    std::println(p_file, "{{");
+                    std::println(p_file, "return &(this->data);");
+                    std::println(p_file, "}}");
+
+                    std::println(p_file, "volatile {0} data;", get_storage_type(reg.width));
                     std::println(p_file, "constexpr static std::uint32_t read_mask = 0x{0:X}u;", reg.read_mask);
                     std::println(p_file, "constexpr static std::uint32_t write_mask = 0x{0:X}u;", reg.write_mask);
+                    std::println(p_file, "friend Instance<Indexer>;");
                     std::println(p_file, "}}{};", to_lower(reg.name));
                 }
 
