@@ -33,7 +33,7 @@
 
 /*
  - wylaczyc operator | (rejestr, flaga) gdy rejestr jest wo (ale to juz powinno byc obsluzone)
- - maski read / write / read_write (dodatkowo prawdopodobnie jest bug w generowaniu masek)
+ - maski read / write / read_write
  - mixed operators (ro/rw, wo/rw)
 
  - testy na syntetycznych rejestrach
@@ -689,6 +689,14 @@ int main(int argc, char* argv[])
             std::println(p_file, "struct {} : private non_constructible", peripheral.name);
             std::println(p_file, "{{");
 
+            for (const auto& instance : peripheral.instances)
+            {
+                VariantWriter vw2(p_file, instance.variants);
+                {
+                    std::println(p_file, "enum class {0} : std::uint32_t;", instance.name.default_);
+                }
+            }
+
             if (true == peripheral.is_indexed()) // indexed peripheral
             {
                 for (const auto& instance : peripheral.instances)
@@ -1074,6 +1082,8 @@ int main(int argc, char* argv[])
                 std::println(p_file, "}}");
 
                 std::println(p_file, "}};");
+
+                std::println(p_file, "template<typename Instance> static Object<Instance>* get_instance() = delete;");
             }
             else // non indexed peripheral
             {
@@ -1409,8 +1419,7 @@ int main(int argc, char* argv[])
                     std::println(p_file, "{0} {1}; // {2}", reg.name, to_lower(reg.name), reg.description);
                 }
                 std::println(p_file, "}};");
-
-                std::println(p_file, "Object* get_instance() = delete;");
+                std::println(p_file, "template<typename Instance> static Object* get_instance() = delete;");
             }
 
             std::println(p_file, "}};");
@@ -1555,6 +1564,46 @@ int main(int argc, char* argv[])
         {
             std::print(p_file, "\n");
             std::println(p_file, "// {0}", peripheral.name);
+
+            for (const auto& instance : peripheral.instances)
+            {
+                VariantWriter vw2(p_file, instance.variants);
+                {
+                    if (true == peripheral.is_indexed())
+                    {
+                        std::println(p_file,
+                                     "template<> {0}::{1}::Object<{0}::{1}::{2}>* {0}::{1}::get_instance<{0}::{1}::{2}>()",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     instance.name.default_);
+                        std::println(p_file, "{{");
+                        std::println(p_file,
+                                     "return reinterpret_cast<{0}::{1}::Object<{0}::{1}::{4}>*>({2} + {3});",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     bus.address,
+                                     instance.offset,
+                                     instance.name.default_);
+                        std::println(p_file, "}};");
+                    }
+                    else
+                    {
+                        std::println(p_file,
+                                     "template<> {0}::{1}::Object* {0}::{1}::get_instance<{0}::{1}::{2}>()",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     instance.name.default_);
+                        std::println(p_file, "{{");
+                        std::println(p_file,
+                                     "return reinterpret_cast<{0}::{1}::Object*>({2} + {3});",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     bus.address,
+                                     instance.offset);
+                        std::println(p_file, "}};");
+                    }
+                }
+            }
 
             // indexed peripheral
             if (true == peripheral.is_indexed())
@@ -1938,12 +1987,21 @@ int main(int argc, char* argv[])
         {
             std::println(p_file, "// {0}", peripheral.name);
 
+            for (const auto& instance : peripheral.instances)
+            {
+                VariantWriter vw2(p_file, instance.variants);
+                {
+                    std::println(p_file, "#define {0} {1}::{2}::{3}", instance.name.macro, peripherial_namespace, peripheral.name, instance.name.default_);
+                }
+            }
+
             for (const auto& reg : peripheral.registers)
             {
                 if (true == reg.is_looped())
                 {
                     // TODO: implementation
                 }
+
                 for (const auto& flag : reg.linear.ro.flags)
                 {
                     std::println(
