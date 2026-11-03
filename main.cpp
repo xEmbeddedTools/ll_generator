@@ -32,49 +32,11 @@
 #include <utils/CLIArgs.hpp>
 
 /*
-*     struct LCKR
-    {
-        enum class RWLooped : std::uint32_t
-        {
-            unlock = 0u,
-            lock = 1u
-        };
-        using enum RWLooped;
-        enum class RWFlag : std::uint32_t
-        {
-            lckk = 0x1u << 16u,
-            test = 0x1u << 17u
-        };
-        using enum RWFlag;
-        template<typename T> static constexpr bool is_rw_field_v = false;
-        enum class RWData : std::uint32_t;
+ - wylaczyc operator | (rejestr, flaga) gdy rejestr jest wo (ale to juz powinno byc obsluzone)
+ - maski read / write / read_write (dodatkowo prawdopodobnie jest bug w generowaniu masek)
+ - mixed operators (ro/rw, wo/rw)
 
-        LCKR(RWLooped l){}
-
-        operator std::uint32_t() const{}
-
-    private:
-        std::uint32_t data;
-    };
-
-
-        [[no_unique_address]] struct
-        {
-            auto& operator=(LCKR enum_a)
-            {
-                Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::lckr>(this));
-                volatile std::uint32_t* p_r = p_this->p_object->lckr.get_ptr();
-                bit::flag::set(p_r, 0x1u << (p_this->index * 1), static_cast<std::uint32_t>(enum_a) << (p_this->index * 1u));
-                return *this;
-            }
-            operator LCKR() const
-            {
-                Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::lckr>(this));
-                volatile std::uint32_t* p_r = p_this->p_object->lckr.get_ptr();
-                return static_cast<LCKR::RWLooped>(((*p_r) >> (p_this->index * 1u)) & 0x1u);
-            }
-        } lckr;
-
+ - testy na syntetycznych rejestrach
 */
 
 constexpr common::Version generator_version = { 0, 1, 0 };
@@ -622,7 +584,7 @@ int main(int argc, char* argv[])
                         {
                             reg.linear.rw.enums.push_back(field);
                             reg.read_mask = reg.read_mask | mask;
-                            reg.write_mask = reg.read_mask | mask;
+                            reg.write_mask = reg.write_mask | mask;
                         }
                     }
                 }
@@ -721,6 +683,8 @@ int main(int argc, char* argv[])
 
         for (const auto& peripheral : bus.peripherals)
         {
+            std::println(stdout, " - generating {0}", peripheral.name);
+
             std::println(p_file, "// {}", peripheral.description);
             std::println(p_file, "struct {} : private non_constructible", peripheral.name);
             std::println(p_file, "{{");
@@ -927,7 +891,7 @@ int main(int argc, char* argv[])
                     else // no linear flags in register
                     {
                         std::println(p_file, "// {0}", reg.description);
-                        std::println(p_file, "enum class {}", reg.name);
+                        std::println(p_file, "enum class {} : {}", reg.name, get_storage_type(reg.width));
                         std::println(p_file, "{{");
                         if (false == reg.looped.enums.empty())
                         {
@@ -1445,6 +1409,8 @@ int main(int argc, char* argv[])
                     std::println(p_file, "{0} {1}; // {2}", reg.name, to_lower(reg.name), reg.description);
                 }
                 std::println(p_file, "}};");
+
+                std::println(p_file, "Object* get_instance() = delete;");
             }
 
             std::println(p_file, "}};");
@@ -1590,6 +1556,7 @@ int main(int argc, char* argv[])
             std::print(p_file, "\n");
             std::println(p_file, "// {0}", peripheral.name);
 
+            // indexed peripheral
             if (true == peripheral.is_indexed())
             {
                 for (const auto& reg : peripheral.registers)
@@ -1690,6 +1657,7 @@ int main(int argc, char* argv[])
 
                             if ("ro" == reg.looped.access || "rw" == reg.looped.access)
                             {
+                                // operator &
                                 std::println(p_file,
                                              "constexpr inline {0}::{1}::{2}{6}{3}{5} operator & (const {0}::{1}::Instance<{0}::{1}::{4}>::{2}& left_a, "
                                              "{0}::{1}::{2}{6}{3}{5} right_a)",
@@ -1712,7 +1680,6 @@ int main(int argc, char* argv[])
                                              false == reg.linear.is_empty() ? "Looped" : "",
                                              get_storage_type(reg.width));
                                 std::println(p_file, "}}");
-
                                 std::println(p_file,
                                              "constexpr inline {0}::{1}::{2}{6}{3}{5} operator & ({0}::{1}::{2}{6}{3}{5} left_a, "
                                              "const {0}::{1}::Instance<{0}::{1}::{4}>::{2}& right_a)",
@@ -1726,6 +1693,53 @@ int main(int argc, char* argv[])
                                 std::println(p_file, "{{");
                                 std::println(p_file,
                                              "return static_cast<{0}::{1}::{2}{3}{4}{5}>(static_cast<{6}>(left_a) & "
+                                             "static_cast<{6}>(static_cast<{0}::{1}::{2}>(right_a)));",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             false == reg.linear.is_empty() ? "::" : "",
+                                             false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                             false == reg.linear.is_empty() ? "Looped" : "",
+                                             get_storage_type(reg.width));
+                                std::println(p_file, "}}");
+
+                                // operator |
+                                std::println(p_file,
+                                             "constexpr inline {0}::{1}::{2}{6}{3}{5} operator | (const {0}::{1}::Instance<{0}::{1}::{4}>::{2}& left_a, "
+                                             "{0}::{1}::{2}{6}{3}{5} right_a)",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                             instance.name.default_,
+                                             false == reg.linear.is_empty() ? "Looped" : "",
+                                             false == reg.linear.is_empty() ? "::" : "");
+                                std::println(p_file, "{{");
+                                std::println(p_file,
+                                             "return static_cast<{0}::{1}::{2}{3}{4}{5}>(static_cast<{6}>(static_cast<{0}::{1}::{2}>(left_a)) | "
+                                             "static_cast<{6}>(right_a));",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             false == reg.linear.is_empty() ? "::" : "",
+                                             false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                             false == reg.linear.is_empty() ? "Looped" : "",
+                                             get_storage_type(reg.width));
+                                std::println(p_file, "}}");
+
+                                std::println(p_file,
+                                             "constexpr inline {0}::{1}::{2}{6}{3}{5} operator | ({0}::{1}::{2}{6}{3}{5} left_a, "
+                                             "const {0}::{1}::Instance<{0}::{1}::{4}>::{2}& right_a)",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                             instance.name.default_,
+                                             false == reg.linear.is_empty() ? "Looped" : "",
+                                             false == reg.linear.is_empty() ? "::" : "");
+                                std::println(p_file, "{{");
+                                std::println(p_file,
+                                             "return static_cast<{0}::{1}::{2}{3}{4}{5}>(static_cast<{6}>(left_a) | "
                                              "static_cast<{6}>(static_cast<{0}::{1}::{2}>(right_a)));",
                                              peripherial_namespace,
                                              peripheral.name,
@@ -1789,7 +1803,7 @@ int main(int argc, char* argv[])
                     }
                 }
             }
-            else
+            else // non indexed peripheral
             {
                 for (const auto& reg : peripheral.registers)
                 {
