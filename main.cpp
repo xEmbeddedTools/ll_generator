@@ -928,11 +928,12 @@ int main(int argc, char* argv[])
                         std::println(
                             p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
                         std::println(p_file, "volatile {0}* p_r = p_this->p_object->{1}.get_ptr();", get_storage_type(reg.width), to_lower(reg.name));
-                        std::println(p_file,
-                                     "bit::flag::set(p_r, 0x{0:X}u << (p_this->index * {1}), static_cast<{2}>(enum_a) << (p_this->index * {1}u));",
-                                     get_bitmask(reg.looped.width),
-                                     reg.looped.width,
-                                     get_storage_type(reg.width));
+                        std::println(
+                            p_file,
+                            "bit::flag::set(p_r, static_cast<{2}>(0x{0:X}u) << (p_this->index * {1}), static_cast<{2}>(enum_a) << (p_this->index * {1}u));",
+                            get_bitmask(reg.looped.width),
+                            reg.looped.width,
+                            get_storage_type(reg.width));
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
                     }
