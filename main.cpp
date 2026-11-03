@@ -31,6 +31,52 @@
 #include <resources.hpp>
 #include <utils/CLIArgs.hpp>
 
+/*
+*     struct LCKR
+    {
+        enum class RWLooped : std::uint32_t
+        {
+            unlock = 0u,
+            lock = 1u
+        };
+        using enum RWLooped;
+        enum class RWFlag : std::uint32_t
+        {
+            lckk = 0x1u << 16u,
+            test = 0x1u << 17u
+        };
+        using enum RWFlag;
+        template<typename T> static constexpr bool is_rw_field_v = false;
+        enum class RWData : std::uint32_t;
+
+        LCKR(RWLooped l){}
+
+        operator std::uint32_t() const{}
+
+    private:
+        std::uint32_t data;
+    };
+
+
+        [[no_unique_address]] struct
+        {
+            auto& operator=(LCKR enum_a)
+            {
+                Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::lckr>(this));
+                volatile std::uint32_t* p_r = p_this->p_object->lckr.get_ptr();
+                bit::flag::set(p_r, 0x1u << (p_this->index * 1), static_cast<std::uint32_t>(enum_a) << (p_this->index * 1u));
+                return *this;
+            }
+            operator LCKR() const
+            {
+                Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::lckr>(this));
+                volatile std::uint32_t* p_r = p_this->p_object->lckr.get_ptr();
+                return static_cast<LCKR::RWLooped>(((*p_r) >> (p_this->index * 1u)) & 0x1u);
+            }
+        } lckr;
+
+*/
+
 constexpr common::Version generator_version = { 0, 1, 0 };
 
 template<> struct std::formatter<xjson::Document::Value> : std::formatter<std::string_view>
@@ -862,9 +908,23 @@ int main(int argc, char* argv[])
                             std::println(p_file, "enum class RWData : {0};", get_storage_type(reg.width));
                         }
 
+                        std::print(p_file, "\n");
+
+                        std::println(p_file, "operator {0} const()", get_storage_type(reg.width));
+                        std::println(p_file, "{{");
+                        std::println(p_file, "return this->v;");
+                        std::println(p_file, "}}");
+
+                        std::println(p_file, "{0}({1}Looped flag_a)", reg.name, to_upper(reg.looped.access));
+                        std::println(p_file, ": v(static_cast<{0}>(flag_a))", get_storage_type(reg.width));
+                        std::println(p_file, "{{");
+                        std::println(p_file, "}}");
+
+                        std::println(p_file, "private:");
+                        std::println(p_file, "{0} v;", get_storage_type(reg.width));
                         std::println(p_file, "}};");
                     }
-                    else
+                    else // no linear flags in register
                     {
                         std::println(p_file, "// {0}", reg.description);
                         std::println(p_file, "enum class {}", reg.name);
@@ -887,16 +947,11 @@ int main(int argc, char* argv[])
                 std::println(p_file, "{{");
                 for (const auto& reg : peripheral.registers)
                 {
-                    std::println(p_file, "[[no_unique_address]] struct");
+                    std::println(p_file, "[[no_unique_address]] struct {0}", reg.name);
                     std::println(p_file, "{{");
                     if ("rw" == reg.looped.access || "wo" == reg.looped.access)
                     {
-                        std::println(p_file,
-                                     "auto& operator = ({0}{3}{1}{2} enum_a)",
-                                     reg.name,
-                                     false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
-                                     false == reg.linear.is_empty() ? "Looped" : "",
-                                     false == reg.linear.is_empty() ? "::" : "");
+                        std::println(p_file, "auto& operator = ({0}::{1} enum_a)", peripheral.name, reg.name);
                         std::println(p_file, "{{");
                         std::println(
                             p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
@@ -912,24 +967,20 @@ int main(int argc, char* argv[])
 
                     if ("rw" == reg.looped.access || "ro" == reg.looped.access)
                     {
-                        std::println(p_file,
-                                     "operator {0}{3}{1}{2}() const",
-                                     reg.name,
-                                     false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
-                                     false == reg.linear.is_empty() ? "Looped" : "",
-                                     false == reg.linear.is_empty() ? "::" : "");
+                        std::println(p_file, "operator {0}::{1}() const", peripheral.name, reg.name);
                         std::println(p_file, "{{");
                         std::println(
                             p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
                         std::println(p_file, "volatile {0}* p_r = p_this->p_object->{1}.get_ptr();", get_storage_type(reg.width), to_lower(reg.name));
                         std::println(p_file,
-                                     "return static_cast<{0}{5}{1}{4}>(((*p_r) >> (p_this->index * {2}u)) & 0x{3:X}u);",
+                                     "return static_cast<{6}::{0}{5}{1}{4}>(((*p_r) >> (p_this->index * {2}u)) & 0x{3:X}u);",
                                      reg.name,
                                      false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
                                      reg.looped.width,
                                      get_bitmask(reg.looped.width),
                                      false == reg.linear.is_empty() ? "Looped" : "",
-                                     false == reg.linear.is_empty() ? "::" : "");
+                                     false == reg.linear.is_empty() ? "::" : "",
+                                     peripheral.name);
                         std::println(p_file, "}}");
                     }
 
@@ -1636,6 +1687,55 @@ int main(int argc, char* argv[])
                                 to_upper(reg.looped.access),
                                 instance.name.default_);
                             std::println(p_file, "}}");
+
+                            if ("ro" == reg.looped.access || "rw" == reg.looped.access)
+                            {
+                                std::println(p_file,
+                                             "constexpr inline {0}::{1}::{2}{6}{3}{5} operator & (const {0}::{1}::Instance<{0}::{1}::{4}>::{2}& left_a, "
+                                             "{0}::{1}::{2}{6}{3}{5} right_a)",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                             instance.name.default_,
+                                             false == reg.linear.is_empty() ? "Looped" : "",
+                                             false == reg.linear.is_empty() ? "::" : "");
+                                std::println(p_file, "{{");
+                                std::println(p_file,
+                                             "return static_cast<{0}::{1}::{2}{3}{4}{5}>(static_cast<{6}>(static_cast<{0}::{1}::{2}>(left_a)) & "
+                                             "static_cast<{6}>(right_a));",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             false == reg.linear.is_empty() ? "::" : "",
+                                             false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                             false == reg.linear.is_empty() ? "Looped" : "",
+                                             get_storage_type(reg.width));
+                                std::println(p_file, "}}");
+
+                                std::println(p_file,
+                                             "constexpr inline {0}::{1}::{2}{6}{3}{5} operator & ({0}::{1}::{2}{6}{3}{5} left_a, "
+                                             "const {0}::{1}::Instance<{0}::{1}::{4}>::{2}& right_a)",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                             instance.name.default_,
+                                             false == reg.linear.is_empty() ? "Looped" : "",
+                                             false == reg.linear.is_empty() ? "::" : "");
+                                std::println(p_file, "{{");
+                                std::println(p_file,
+                                             "return static_cast<{0}::{1}::{2}{3}{4}{5}>(static_cast<{6}>(left_a) & "
+                                             "static_cast<{6}>(static_cast<{0}::{1}::{2}>(right_a)));",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             false == reg.linear.is_empty() ? "::" : "",
+                                             false == reg.linear.is_empty() ? to_upper(reg.looped.access) : "",
+                                             false == reg.linear.is_empty() ? "Looped" : "",
+                                             get_storage_type(reg.width));
+                                std::println(p_file, "}}");
+                            }
                         }
                     }
 
