@@ -171,6 +171,7 @@ struct UniversalDeviceDescriptor
 
                 std::uint32_t read_mask = 0x0u;
                 std::uint32_t write_mask = 0x0u;
+                std::uint32_t read_write_mask = 0x0u;
 
                 Register() = default;
                 Register(const xjson::Document::Object& node_a)
