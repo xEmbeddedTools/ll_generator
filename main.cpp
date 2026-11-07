@@ -638,6 +638,7 @@ int main(int argc, char* argv[])
                     }
                 }
 
+                std::println(stdout, "{} offset: {}, width: {}", reg.name, reg.offset, reg.width);
                 peripheral.registers.emplace_back(reg);
             }
 
@@ -1449,11 +1450,89 @@ int main(int argc, char* argv[])
                     }
                     std::println(p_file, "}};");
                 }
-                std::println(p_file, "struct Object");
+                std::println(p_file, "struct Object"); /// <--
                 std::println(p_file, "{{");
+
+                std::uint32_t offset = 0x0u;
+                std::uint32_t idx = 0u;
                 for (const auto& reg : peripheral.registers)
                 {
+                    std::uint32_t padding = reg.offset - offset;
+
+                    if (padding > 0u)
+                    {
+                        /*
+                        if (padding < 4u)
+                        {
+                            if (padding >= 2u)
+                            {
+                                std::println(p_file, "const std::byte reserved_{0}[{1}];", idx, padding);
+                            }
+                            else
+                            {
+                                std::println(p_file, "const std::byte reserved_{0};", idx);
+                            }
+
+                            idx++;
+                        }
+                        else
+                        {
+                            do
+                            {
+                                std::println(p_file, "const std::uint32_t reserved_{0};", idx);
+                                idx++;
+                                padding -= 4u;
+                            } while (padding > 4u);
+
+                            if (padding > 0u)
+                            {
+                                if (padding >= 2u)
+                                {
+                                    std::println(p_file, "const std::byte reserved_{0}[{1}];", idx, padding);
+                                }
+                                else
+                                {
+                                    std::println(p_file, "const std::byte reserved_{0};", idx);
+                                }
+
+                                idx++;
+                            }
+                        }
+                        */
+
+                        for (; padding >= 4u; padding -= 4u)
+                        {
+                            std::println(p_file, "const std::uint32_t reserved_{0}; // Reserved", idx);
+                            idx++;
+                        }
+
+                        if (padding > 0u)
+                        {
+                            switch (padding)
+                            {
+                                case 1: {
+                                    std::println(p_file, "const std::byte reserved_{0}; // Reserved", idx, padding);
+                                }
+                                break;
+                                case 2: {
+                                    std::println(p_file, "const std::uint16_t reserved_{0}; // Reserved", idx);
+                                }
+                                case 3: {
+                                    std::println(p_file, "const std::byte reserved_{0}[{1}]; // Reserved", idx, padding);
+                                }
+                                break;
+                                case 4: {
+                                    std::println(p_file, "const std::uint32_t reserved_{0}; // Reserved", idx);
+                                }
+                                break;
+                            }
+                            idx++;
+                        }
+                    }
+
                     std::println(p_file, "{0} {1}; // {2}", reg.name, to_lower(reg.name), reg.description);
+
+                    offset += reg.width;
                 }
                 std::println(p_file, "}};");
                 std::println(p_file, "template<typename Instance> static Object* get_instance() = delete;");
