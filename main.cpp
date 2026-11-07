@@ -31,14 +31,6 @@
 #include <resources.hpp>
 #include <utils/CLIArgs.hpp>
 
-/*
- - wylaczyc operator | (rejestr, flaga) gdy rejestr jest wo (done)
- - maski read / write / read_write (done)
- - mixed operators (ro/rw, wo/rw) (done)
-
- - testy na syntetycznych rejestrach
-*/
-
 constexpr common::Version generator_version = { 0, 1, 0 };
 
 template<> struct std::formatter<xjson::Document::Value> : std::formatter<std::string_view>
@@ -1450,7 +1442,7 @@ int main(int argc, char* argv[])
                     }
                     std::println(p_file, "}};");
                 }
-                std::println(p_file, "struct Object"); /// <--
+                std::println(p_file, "struct Object");
                 std::println(p_file, "{{");
 
                 std::uint32_t offset = 0x0u;
@@ -1461,45 +1453,6 @@ int main(int argc, char* argv[])
 
                     if (padding > 0u)
                     {
-                        /*
-                        if (padding < 4u)
-                        {
-                            if (padding >= 2u)
-                            {
-                                std::println(p_file, "const std::byte reserved_{0}[{1}];", idx, padding);
-                            }
-                            else
-                            {
-                                std::println(p_file, "const std::byte reserved_{0};", idx);
-                            }
-
-                            idx++;
-                        }
-                        else
-                        {
-                            do
-                            {
-                                std::println(p_file, "const std::uint32_t reserved_{0};", idx);
-                                idx++;
-                                padding -= 4u;
-                            } while (padding > 4u);
-
-                            if (padding > 0u)
-                            {
-                                if (padding >= 2u)
-                                {
-                                    std::println(p_file, "const std::byte reserved_{0}[{1}];", idx, padding);
-                                }
-                                else
-                                {
-                                    std::println(p_file, "const std::byte reserved_{0};", idx);
-                                }
-
-                                idx++;
-                            }
-                        }
-                        */
-
                         for (; padding >= 4u; padding -= 4u)
                         {
                             std::println(p_file, "const std::uint32_t reserved_{0}; // Reserved", idx);
