@@ -960,13 +960,21 @@ int main(int argc, char* argv[])
                         std::println(p_file, "{{");
                         std::println(
                             p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
-                        std::println(p_file, "volatile {0}* p_r = p_this->p_object->{1}.get_ptr();", get_storage_type(reg.width), to_lower(reg.name));
-                        std::println(
-                            p_file,
-                            "bit::flag::set(p_r, static_cast<{2}>(0x{0:X}u) << (p_this->index * {1}), static_cast<{2}>(enum_a) << (p_this->index * {1}u));",
-                            get_bitmask(reg.looped.width),
-                            reg.looped.width,
-                            get_storage_type(reg.width));
+                        std::println(p_file, "volatile auto* p_r = p_this->p_object->{0}.get_ptr();", to_lower(reg.name));
+
+                        if (reg.width <= 4u)
+                        {
+                            std::println(
+                                p_file,
+                                "bit::flag::set(p_r, static_cast<{2}>(0x{0:X}u) << (p_this->index * {1}), static_cast<{2}>(enum_a) << (p_this->index * {1}u));",
+                                get_bitmask(reg.looped.width),
+                                reg.looped.width,
+                                get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            // TODO: implementation
+                        }
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
                     }
@@ -977,16 +985,24 @@ int main(int argc, char* argv[])
                         std::println(p_file, "{{");
                         std::println(
                             p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
-                        std::println(p_file, "volatile {0}* p_r = p_this->p_object->{1}.get_ptr();", get_storage_type(reg.width), to_lower(reg.name));
-                        std::println(p_file,
-                                     "return static_cast<{6}::{0}{5}{1}{4}>(((*p_r) >> (p_this->index * {2}u)) & 0x{3:X}u);",
-                                     reg.name,
-                                     false == reg.linear.is_empty() ? get_access(reg.looped.access) : "",
-                                     reg.looped.width,
-                                     get_bitmask(reg.looped.width),
-                                     false == reg.linear.is_empty() ? "Looped" : "",
-                                     false == reg.linear.is_empty() ? "::" : "",
-                                     peripheral.name);
+                        std::println(p_file, "volatile auto* p_r = p_this->p_object->{0}.get_ptr();", to_lower(reg.name));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file,
+                                         "return static_cast<{6}::{0}{5}{1}{4}>(((*p_r) >> (p_this->index * {2}u)) & 0x{3:X}u);",
+                                         reg.name,
+                                         false == reg.linear.is_empty() ? get_access(reg.looped.access) : "",
+                                         reg.looped.width,
+                                         get_bitmask(reg.looped.width),
+                                         false == reg.linear.is_empty() ? "Looped" : "",
+                                         false == reg.linear.is_empty() ? "::" : "",
+                                         peripheral.name);
+                        }
+                        else
+                        {
+                            std::println(p_file, "return {{}};");
+                            // TODO: implementation
+                        }
                         std::println(p_file, "}}");
                     }
 
@@ -1120,7 +1136,7 @@ int main(int argc, char* argv[])
 
                     std::println(p_file, "private:");
 
-                    std::println(p_file, "volatile {0}* get_ptr()", get_storage_type(reg.width));
+                    std::println(p_file, "volatile {0}* get_ptr()", reg.width <= 4u ? get_storage_type(reg.width) : "Data");
                     std::println(p_file, "{{");
                     std::println(p_file, "return &(this->data);");
                     std::println(p_file, "}}");
