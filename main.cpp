@@ -132,6 +132,30 @@ std::string_view get_storage_type(std::size_t width_a)
     return "";
 }
 
+std::string get_storage_type_declaration(std::string_view name_a, std::size_t width_a)
+{
+    if (width_a <= 4u)
+    {
+        return std::format("enum class {} : {};", name_a, get_storage_type(width_a));
+    }
+    else
+    {
+        std::string ret;
+        std::format_to(std::back_inserter(ret), "struct {}", name_a);
+        std::format_to(std::back_inserter(ret), "{{");
+        std::size_t i = 0u;
+        while (0u != width_a)
+        {
+            std::format_to(std::back_inserter(ret), "std::uint32_t _{0};", i);
+            width_a -= 4u;
+            i++;
+        }
+        std::format_to(std::back_inserter(ret), "}};");
+
+        return ret;
+    }
+}
+
 bool validate_uud_file(const xjson::Document::Object& root_a)
 {
     const auto version = root_a.get<xjson::Document::Value>("version");
@@ -540,17 +564,17 @@ int main(int argc, char* argv[])
                     {
                         if (true == field.enums.empty() && 1u == field.width)
                         {
-                            reg.linear.ro.flags.push_back(field);
+                            reg.linear.read_access.flags.push_back(field);
                             reg.read_mask = reg.read_mask | (1u << field.offset);
                         }
                         else if (true == field.enums.empty() && field.width > 1u)
                         {
-                            reg.linear.ro.bitfields.push_back(field);
+                            reg.linear.read_access.bitfields.push_back(field);
                             reg.read_mask = reg.read_mask | (get_bitmask(field.width) << field.offset);
                         }
                         else if (false == field.enums.empty())
                         {
-                            reg.linear.ro.enums.push_back(field);
+                            reg.linear.read_access.enums.push_back(field);
                             reg.read_mask = reg.read_mask | (get_bitmask(field.width) << field.offset);
                         }
                     }
@@ -558,17 +582,17 @@ int main(int argc, char* argv[])
                     {
                         if (true == field.enums.empty() && 1u == field.width)
                         {
-                            reg.linear.wo.flags.push_back(field);
+                            reg.linear.write_access.flags.push_back(field);
                             reg.write_mask = reg.write_mask | (1u << field.offset);
                         }
                         else if (true == field.enums.empty() && field.width > 1u)
                         {
-                            reg.linear.wo.bitfields.push_back(field);
+                            reg.linear.write_access.bitfields.push_back(field);
                             reg.write_mask = reg.write_mask | (get_bitmask(field.width) << field.offset);
                         }
                         else if (false == field.enums.empty())
                         {
-                            reg.linear.wo.enums.push_back(field);
+                            reg.linear.write_access.enums.push_back(field);
                             reg.write_mask = reg.write_mask | (get_bitmask(field.width) << field.offset);
                         }
                     }
@@ -576,17 +600,17 @@ int main(int argc, char* argv[])
                     {
                         if (true == field.enums.empty() && 1u == field.width)
                         {
-                            reg.linear.rw.flags.push_back(field);
+                            reg.linear.read_write_access.flags.push_back(field);
                             reg.read_write_mask = reg.read_write_mask | (1u << field.offset);
                         }
                         else if (true == field.enums.empty() && field.width > 1u)
                         {
-                            reg.linear.rw.bitfields.push_back(field);
+                            reg.linear.read_write_access.bitfields.push_back(field);
                             reg.read_write_mask = reg.read_write_mask | (get_bitmask(field.width) << field.offset);
                         }
                         else if (false == field.enums.empty())
                         {
-                            reg.linear.rw.enums.push_back(field);
+                            reg.linear.read_write_access.enums.push_back(field);
                             reg.read_write_mask = reg.read_write_mask | (get_bitmask(field.width) << field.offset);
                         }
                     }
@@ -749,81 +773,82 @@ int main(int argc, char* argv[])
                         std::println(p_file, "using enum {0}Looped;", get_access(reg.looped.access));
 
                         // (1)
-                        if (false == reg.linear.ro.is_empty() || false == reg.linear.wo.is_empty() || false == reg.linear.rw.is_empty())
+                        if (false == reg.linear.read_access.is_empty() || false == reg.linear.write_access.is_empty() ||
+                            false == reg.linear.read_write_access.is_empty())
                         {
-                            if (false == reg.linear.ro.is_empty())
+                            if (false == reg.linear.read_access.is_empty())
                             {
-                                if (false == reg.linear.ro.flags.empty())
+                                if (false == reg.linear.read_access.flags.empty())
                                 {
                                     std::println(p_file, "enum class ReadAccessFlag : {}", get_storage_type(reg.width));
                                     std::println(p_file, "{{");
-                                    for (const auto& field : reg.linear.rw.flags)
+                                    for (const auto& field : reg.linear.read_write_access.flags)
                                     {
                                         std::println(p_file,
                                                      "{0} = 0x1u << {1}u{2}",
                                                      field.name.default_,
                                                      field.offset,
-                                                     &field != &(reg.linear.rw.flags.back()) ? "," : "");
+                                                     &field != &(reg.linear.read_write_access.flags.back()) ? "," : "");
                                     }
                                     std::println(p_file, "}};");
                                     std::println(p_file, "using enum ReadAccessFlag;");
                                 }
-                                if (false == reg.linear.ro.enums.empty())
+                                if (false == reg.linear.read_access.enums.empty())
                                 {
                                     // TODO implement
                                 }
-                                if (false == reg.linear.ro.bitfields.empty())
+                                if (false == reg.linear.read_access.bitfields.empty())
                                 {
                                     // TODO implement
                                 }
                             }
-                            if (false == reg.linear.wo.is_empty())
+                            if (false == reg.linear.write_access.is_empty())
                             {
-                                if (false == reg.linear.wo.flags.empty())
+                                if (false == reg.linear.write_access.flags.empty())
                                 {
                                     std::println(p_file, "enum class WriteAccessFlag : {}", get_storage_type(reg.width));
                                     std::println(p_file, "{{");
-                                    for (const auto& field : reg.linear.rw.flags)
+                                    for (const auto& field : reg.linear.read_write_access.flags)
                                     {
                                         std::println(p_file,
                                                      "{0} = 0x1u << {1}u{2}",
                                                      field.name.default_,
                                                      field.offset,
-                                                     &field != &(reg.linear.rw.flags.back()) ? "," : "");
+                                                     &field != &(reg.linear.read_write_access.flags.back()) ? "," : "");
                                     }
                                     std::println(p_file, "}};");
                                     std::println(p_file, "using enum WriteAccessFlag;");
                                 }
-                                if (false == reg.linear.wo.enums.empty())
+                                if (false == reg.linear.write_access.enums.empty())
                                 {
                                     // TODO implement
                                 }
-                                if (false == reg.linear.wo.bitfields.empty())
+                                if (false == reg.linear.write_access.bitfields.empty())
                                 {
                                     // TODO implement
                                 }
                             }
-                            if (false == reg.linear.rw.is_empty())
+                            if (false == reg.linear.read_write_access.is_empty())
                             {
-                                if (false == reg.linear.rw.flags.empty())
+                                if (false == reg.linear.read_write_access.flags.empty())
                                 {
                                     std::println(p_file, "enum class ReadWriteAccessFlag : {}", get_storage_type(reg.width));
                                     std::println(p_file, "{{");
-                                    for (const auto& field : reg.linear.rw.flags)
+                                    for (const auto& field : reg.linear.read_write_access.flags)
                                     {
                                         std::println(p_file,
                                                      "{0} = 0x1u << {1}u{2}",
                                                      field.name.default_,
                                                      field.offset,
-                                                     &field != &(reg.linear.rw.flags.back()) ? "," : "");
+                                                     &field != &(reg.linear.read_write_access.flags.back()) ? "," : "");
                                     }
                                     std::println(p_file, "}};");
 
                                     std::println(p_file, "using enum ReadWriteAccessFlag;");
                                 }
-                                if (false == reg.linear.rw.enums.empty())
+                                if (false == reg.linear.read_write_access.enums.empty())
                                 {
-                                    for (const auto& en : reg.linear.rw.enums)
+                                    for (const auto& en : reg.linear.read_write_access.enums)
                                     {
                                         std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(reg.width));
                                         std::println(p_file, "{{");
@@ -840,9 +865,9 @@ int main(int argc, char* argv[])
                                         std::println(p_file, "}};");
                                     }
                                 }
-                                if (false == reg.linear.rw.bitfields.empty())
+                                if (false == reg.linear.read_write_access.bitfields.empty())
                                 {
-                                    for (const auto& bitfield : reg.linear.rw.bitfields)
+                                    for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                                     {
                                         std::println(p_file, "struct {}", bitfield.name.default_);
                                         std::println(p_file, "{{");
@@ -861,31 +886,31 @@ int main(int argc, char* argv[])
                                 }
                             }
 
-                            if (false == reg.linear.wo.is_empty())
+                            if (false == reg.linear.write_access.is_empty())
                             {
                                 std::println(p_file, "template<typename T> static constexpr bool is_write_access_field_v = false;");
                             }
-                            if (false == reg.linear.ro.is_empty())
+                            if (false == reg.linear.read_access.is_empty())
                             {
                                 std::println(p_file, "template<typename T> static constexpr bool is_read_access_field_v = false;");
                             }
-                            if (false == reg.linear.rw.is_empty())
+                            if (false == reg.linear.read_write_access.is_empty())
                             {
                                 std::println(p_file, "template<typename T> static constexpr bool is_read_write_access_field_v = false;");
                             }
                         }
 
-                        if (false == reg.linear.wo.is_empty())
+                        if (false == reg.linear.write_access.is_empty())
                         {
-                            std::println(p_file, "enum class WriteAccessData : {0};", get_storage_type(reg.width));
+                            std::println(p_file, "{0}", get_storage_type_declaration("WriteAccessData", reg.width));
                         }
-                        if (false == reg.linear.ro.is_empty())
+                        if (false == reg.linear.read_access.is_empty())
                         {
-                            std::println(p_file, "enum class ReadAccessData : {0};", get_storage_type(reg.width));
+                            std::println(p_file, "{0}", get_storage_type_declaration("ReadAccessData", reg.width));
                         }
-                        if (false == reg.linear.rw.is_empty())
+                        if (false == reg.linear.read_write_access.is_empty())
                         {
-                            std::println(p_file, "enum class ReadWriteAccessData : {0};", get_storage_type(reg.width));
+                            std::println(p_file, "{0}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
                         }
 
                         std::print(p_file, "\n");
@@ -995,22 +1020,35 @@ int main(int argc, char* argv[])
                     std::println(p_file, "struct {}", reg.name);
                     std::println(p_file, "{{");
 
-                    if ("wo" == reg.looped.access || false == reg.linear.wo.is_empty())
+                    if (reg.width > 4u)
                     {
-                        std::println(p_file, "enum class WriteAccessData : {};", get_storage_type(reg.width));
+                        std::println(p_file, "struct Data");
+                        std::println(p_file, "{{");
+                        {
+                            for (std::size_t w = 0u; w < reg.width; w += 4u)
+                            {
+                                std::println(p_file, "volatile std::uint32_t _{0};", w / 4u);
+                            }
+                        }
+                        std::println(p_file, "}};");
                     }
-                    if ("ro" == reg.looped.access || false == reg.linear.ro.is_empty())
+
+                    if ("wo" == reg.looped.access || false == reg.linear.write_access.is_empty())
                     {
-                        std::println(p_file, "enum class ReadAccessData : {};", get_storage_type(reg.width));
+                        std::println(p_file, "{}", get_storage_type_declaration("WriteAccessData", reg.width));
                     }
-                    if ("rw" == reg.looped.access || false == reg.linear.rw.is_empty())
+                    if ("ro" == reg.looped.access || false == reg.linear.read_access.is_empty())
                     {
-                        std::println(p_file, "enum class ReadWriteAccessData : {};", get_storage_type(reg.width));
+                        std::println(p_file, "{}", get_storage_type_declaration("ReadAccessData", reg.width));
+                    }
+                    if ("rw" == reg.looped.access || false == reg.linear.read_write_access.is_empty())
+                    {
+                        std::println(p_file, "{}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
                     }
 
                     std::print(p_file, "\n");
 
-                    if ("wo" == reg.looped.access || false == reg.linear.wo.is_empty())
+                    if ("wo" == reg.looped.access || false == reg.linear.write_access.is_empty())
                     {
                         if ("wo" == reg.looped.access)
                         {
@@ -1021,7 +1059,7 @@ int main(int argc, char* argv[])
                             std::println(p_file, "}}");
                         }
 
-                        if (false == reg.linear.wo.is_empty())
+                        if (false == reg.linear.write_access.is_empty())
                         {
                             std::println(p_file, "{1}& operator = ({0}::{1}::WriteAccessData data_a)", peripheral.name, reg.name);
                             std::println(p_file, "{{");
@@ -1030,15 +1068,25 @@ int main(int argc, char* argv[])
                             std::println(p_file, "}}");
                         }
                     }
-                    if ("rw" == reg.looped.access || false == reg.linear.rw.is_empty())
+                    if ("rw" == reg.looped.access || false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file, "{0}& operator = (ReadWriteAccessData data_a)", reg.name);
                         std::println(p_file, "{{");
-                        std::println(p_file, "this->data = static_cast<{0}>(data_a);", get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file, "this->data = static_cast<{0}>(data_a);", get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            for (std::size_t w = 0u; w < reg.width; w += 4u)
+                            {
+                                std::println(p_file, "this->data._{0} = data_a._{0};", w / 4u);
+                            }
+                        }
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
 
-                        if (false == reg.linear.rw.is_empty())
+                        if (false == reg.linear.read_write_access.is_empty())
                         {
                             std::println(p_file, "{1}& operator = ({0}::{1}::ReadWriteAccessData data_a)", peripheral.name, reg.name);
                             std::println(p_file, "{{");
@@ -1048,21 +1096,21 @@ int main(int argc, char* argv[])
                         }
                     }
 
-                    if ("ro" == reg.looped.access || false == reg.linear.ro.is_empty())
+                    if ("ro" == reg.looped.access || false == reg.linear.read_access.is_empty())
                     {
                         std::println(p_file, "operator ReadAccessData() const");
                         std::println(p_file, "{{");
                         std::println(p_file, "return static_cast<ReadAccessData>(this->data & read_mask);");
                         std::println(p_file, "}}");
                     }
-                    if ("wo" == reg.looped.access || false == reg.linear.wo.is_empty())
+                    if ("wo" == reg.looped.access || false == reg.linear.write_access.is_empty())
                     {
                         std::println(p_file, "operator WriteAccessData() const");
                         std::println(p_file, "{{");
                         std::println(p_file, "return static_cast<WriteAccessData>(this->data & write_mask);");
                         std::println(p_file, "}}");
                     }
-                    if ("rw" == reg.looped.access || false == reg.linear.rw.is_empty())
+                    if ("rw" == reg.looped.access || false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file, "operator ReadWriteAccessData() const");
                         std::println(p_file, "{{");
@@ -1077,7 +1125,15 @@ int main(int argc, char* argv[])
                     std::println(p_file, "return &(this->data);");
                     std::println(p_file, "}}");
 
-                    std::println(p_file, "volatile {0} data;", get_storage_type(reg.width));
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "volatile {0} data;", get_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "Data data;");
+                    }
+
                     if (0x0u != reg.read_mask)
                     {
                         std::println(p_file, "constexpr static std::uint32_t read_mask = 0x{0:X}u;", reg.read_mask);
@@ -1112,55 +1168,56 @@ int main(int argc, char* argv[])
                     std::println(p_file, "struct {0}", reg.name);
                     std::println(p_file, "{{");
 
-                    if (false == reg.linear.ro.is_empty())
+                    if (false == reg.linear.read_access.is_empty())
                     {
                         std::println(p_file, "enum class ReadAccessData : {};", get_storage_type(reg.width));
                     }
-                    if (false == reg.linear.wo.is_empty())
+                    if (false == reg.linear.write_access.is_empty())
                     {
                         std::println(p_file, "enum class WriteAccessData : {};", get_storage_type(reg.width));
                     }
-                    if (false == reg.linear.rw.is_empty())
+                    if (false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file, "enum class ReadWriteAccessData : {};", get_storage_type(reg.width));
                     }
-                    if (false == reg.linear.ro.is_empty())
+                    if (false == reg.linear.read_access.is_empty())
                     {
                         std::println(p_file, "template<typename T> static constexpr bool is_read_access_field_v = false;");
                     }
-                    if (false == reg.linear.wo.is_empty())
+                    if (false == reg.linear.write_access.is_empty())
                     {
                         std::println(p_file, "template<typename T> static constexpr bool is_write_access_field_v = false;");
                     }
-                    if (false == reg.linear.rw.is_empty())
+                    if (false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file, "template<typename T> static constexpr bool is_read_write_access_field_v = false;");
                     }
 
                     // (1)
-                    if (false == reg.linear.ro.is_empty() || false == reg.linear.wo.is_empty() || false == reg.linear.rw.is_empty())
+                    if (false == reg.linear.read_access.is_empty() || false == reg.linear.write_access.is_empty() ||
+                        false == reg.linear.read_write_access.is_empty())
                     {
                         std::print(p_file, "\n");
-                        if (false == reg.linear.ro.is_empty())
+                        if (false == reg.linear.read_access.is_empty())
                         {
-                            if (false == reg.linear.ro.flags.empty())
+                            if (false == reg.linear.read_access.flags.empty())
                             {
                                 std::println(p_file, "enum class ReadAccessFlag : {}", get_storage_type(reg.width));
                                 std::println(p_file, "{{");
-                                for (const auto& field : reg.linear.ro.flags)
+                                for (const auto& field : reg.linear.read_access.flags)
                                 {
                                     std::println(p_file,
                                                  "{0} = 0x1u << {1}u{2} // {3}",
                                                  field.name.default_,
                                                  field.offset,
-                                                 &field != &(reg.linear.rw.flags.back()) ? "," : "",
+                                                 &field != &(reg.linear.read_write_access.flags.back()) ? "," : "",
                                                  field.description);
                                 }
                                 std::println(p_file, "}};");
                             }
-                            if (false == reg.linear.ro.enums.empty())
+                            if (false == reg.linear.read_access.enums.empty())
                             {
-                                for (const auto& en : reg.linear.ro.enums)
+                                for (const auto& en : reg.linear.read_access.enums)
                                 {
                                     std::println(p_file, "// {0}", en.description);
                                     std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(en.width));
@@ -1178,9 +1235,9 @@ int main(int argc, char* argv[])
                                     std::println(p_file, "}};");
                                 }
                             }
-                            if (false == reg.linear.ro.bitfields.empty())
+                            if (false == reg.linear.read_access.bitfields.empty())
                             {
-                                for (const auto& bitfield : reg.linear.ro.bitfields)
+                                for (const auto& bitfield : reg.linear.read_access.bitfields)
                                 {
                                     std::println(p_file, "// {0}", bitfield.description);
                                     std::println(p_file, "struct {}", bitfield.name.default_);
@@ -1195,26 +1252,26 @@ int main(int argc, char* argv[])
                                 }
                             }
                         }
-                        if (false == reg.linear.wo.is_empty())
+                        if (false == reg.linear.write_access.is_empty())
                         {
-                            if (false == reg.linear.wo.flags.empty())
+                            if (false == reg.linear.write_access.flags.empty())
                             {
                                 std::println(p_file, "enum class WriteAccessFlag : {}", get_storage_type(reg.width));
                                 std::println(p_file, "{{");
-                                for (const auto& field : reg.linear.rw.flags)
+                                for (const auto& field : reg.linear.read_write_access.flags)
                                 {
                                     std::println(p_file,
                                                  "{0} = 0x1u << {1}u{2} // {3}",
                                                  field.name.default_,
                                                  field.offset,
-                                                 &field != &(reg.linear.rw.flags.back()) ? "," : "",
+                                                 &field != &(reg.linear.read_write_access.flags.back()) ? "," : "",
                                                  field.description);
                                 }
                                 std::println(p_file, "}};");
                             }
-                            if (false == reg.linear.wo.enums.empty())
+                            if (false == reg.linear.write_access.enums.empty())
                             {
-                                for (const auto& en : reg.linear.wo.enums)
+                                for (const auto& en : reg.linear.write_access.enums)
                                 {
                                     std::println(p_file, "// {0}", en.description);
                                     std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(en.width));
@@ -1232,9 +1289,9 @@ int main(int argc, char* argv[])
                                     std::println(p_file, "}};");
                                 }
                             }
-                            if (false == reg.linear.wo.bitfields.empty())
+                            if (false == reg.linear.write_access.bitfields.empty())
                             {
-                                for (const auto& bitfield : reg.linear.wo.bitfields)
+                                for (const auto& bitfield : reg.linear.write_access.bitfields)
                                 {
                                     std::println(p_file, "// {0}", bitfield.description);
                                     std::println(p_file, "struct {}", bitfield.name.default_);
@@ -1249,27 +1306,27 @@ int main(int argc, char* argv[])
                                 }
                             }
                         }
-                        if (false == reg.linear.rw.is_empty())
+                        if (false == reg.linear.read_write_access.is_empty())
                         {
-                            if (false == reg.linear.rw.flags.empty())
+                            if (false == reg.linear.read_write_access.flags.empty())
                             {
                                 std::println(p_file, "enum class ReadWriteAccessFlag : {}", get_storage_type(reg.width));
                                 std::println(p_file, "{{");
-                                for (const auto& field : reg.linear.rw.flags)
+                                for (const auto& field : reg.linear.read_write_access.flags)
                                 {
                                     std::println(p_file,
                                                  "{0} = 0x1u << {1}u{2} // {3}",
                                                  field.name.default_,
                                                  field.offset,
-                                                 &field != &(reg.linear.rw.flags.back()) ? "," : "",
+                                                 &field != &(reg.linear.read_write_access.flags.back()) ? "," : "",
                                                  field.description);
                                 }
                                 std::println(p_file, "}};");
                             }
 
-                            if (false == reg.linear.rw.enums.empty())
+                            if (false == reg.linear.read_write_access.enums.empty())
                             {
-                                for (const auto& en : reg.linear.rw.enums)
+                                for (const auto& en : reg.linear.read_write_access.enums)
                                 {
                                     std::println(p_file, "// {0}", en.description);
                                     std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(reg.width));
@@ -1288,9 +1345,9 @@ int main(int argc, char* argv[])
                                 }
                             }
 
-                            if (false == reg.linear.rw.bitfields.empty())
+                            if (false == reg.linear.read_write_access.bitfields.empty())
                             {
-                                for (const auto& bitfield : reg.linear.rw.bitfields)
+                                for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                                 {
                                     std::println(p_file, "// {0}", bitfield.description);
                                     std::println(p_file, "struct {}", bitfield.name.default_);
@@ -1310,15 +1367,15 @@ int main(int argc, char* argv[])
                             }
                         }
 
-                        if (false == reg.linear.ro.flags.empty())
+                        if (false == reg.linear.read_access.flags.empty())
                         {
                             std::println(p_file, "using enum ReadAccessFlag;");
                         }
-                        if (false == reg.linear.wo.flags.empty())
+                        if (false == reg.linear.write_access.flags.empty())
                         {
                             std::println(p_file, "using enum WriteAccessFlag;");
                         }
-                        if (false == reg.linear.rw.flags.empty())
+                        if (false == reg.linear.read_write_access.flags.empty())
                         {
                             std::println(p_file, "using enum ReadWriteAccessFlag;");
                         }
@@ -1326,9 +1383,9 @@ int main(int argc, char* argv[])
                         std::print(p_file, "\n");
                     }
 
-                    if (false == reg.linear.wo.is_empty())
+                    if (false == reg.linear.write_access.is_empty())
                     {
-                        if (false == reg.linear.wo.flags.empty())
+                        if (false == reg.linear.write_access.flags.empty())
                         {
                             std::println(p_file, "{0}& operator = (WriteAccessFlag flag_a)", reg.name);
                             std::println(p_file, "{{");
@@ -1336,9 +1393,9 @@ int main(int argc, char* argv[])
                             std::println(p_file, "return *this;");
                             std::println(p_file, "}}");
                         }
-                        if (false == reg.linear.wo.enums.empty())
+                        if (false == reg.linear.write_access.enums.empty())
                         {
-                            for (const auto& en : reg.linear.wo.enums)
+                            for (const auto& en : reg.linear.write_access.enums)
                             {
                                 std::println(p_file, "{0}& operator = ({1} flag_a)", reg.name, en.name.default_);
                                 std::println(p_file, "{{");
@@ -1347,9 +1404,9 @@ int main(int argc, char* argv[])
                                 std::println(p_file, "}}");
                             }
                         }
-                        if (false == reg.linear.wo.bitfields.empty())
+                        if (false == reg.linear.write_access.bitfields.empty())
                         {
-                            for (const auto& bitfield : reg.linear.wo.bitfields)
+                            for (const auto& bitfield : reg.linear.write_access.bitfields)
                             {
                                 std::println(p_file, "{0}& operator = ({1} bitfield_a)", reg.name, bitfield.name.default_);
                                 std::println(p_file, "{{");
@@ -1364,9 +1421,9 @@ int main(int argc, char* argv[])
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.rw.is_empty())
+                    if (false == reg.linear.read_write_access.is_empty())
                     {
-                        if (false == reg.linear.rw.flags.empty())
+                        if (false == reg.linear.read_write_access.flags.empty())
                         {
                             std::println(p_file, "{0}& operator = (ReadWriteAccessFlag flag_a)", reg.name);
                             std::println(p_file, "{{");
@@ -1374,9 +1431,9 @@ int main(int argc, char* argv[])
                             std::println(p_file, "return *this;");
                             std::println(p_file, "}}");
                         }
-                        if (false == reg.linear.rw.enums.empty())
+                        if (false == reg.linear.read_write_access.enums.empty())
                         {
-                            for (const auto& en : reg.linear.rw.enums)
+                            for (const auto& en : reg.linear.read_write_access.enums)
                             {
                                 std::println(p_file, "{0}& operator = ({1} flag_a)", reg.name, en.name.default_);
                                 std::println(p_file, "{{");
@@ -1385,9 +1442,9 @@ int main(int argc, char* argv[])
                                 std::println(p_file, "}}");
                             }
                         }
-                        if (false == reg.linear.rw.bitfields.empty())
+                        if (false == reg.linear.read_write_access.bitfields.empty())
                         {
-                            for (const auto& bitfield : reg.linear.rw.bitfields)
+                            for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                             {
                                 std::println(p_file, "{0}& operator = ({1} bitfield_a)", reg.name, bitfield.name.default_);
                                 std::println(p_file, "{{");
@@ -1403,21 +1460,21 @@ int main(int argc, char* argv[])
                         std::println(p_file, "}}");
                     }
 
-                    if (false == reg.linear.ro.is_empty())
+                    if (false == reg.linear.read_access.is_empty())
                     {
                         std::println(p_file, "operator ReadAccessData() const");
                         std::println(p_file, "{{");
                         std::println(p_file, "return static_cast<ReadAccessData>(this->data & read_mask);");
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.wo.is_empty())
+                    if (false == reg.linear.write_access.is_empty())
                     {
                         std::println(p_file, "operator WriteAccessData() const");
                         std::println(p_file, "{{");
                         std::println(p_file, "return static_cast<WriteAccessData>(this->data & write_mask);");
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.rw.is_empty())
+                    if (false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file, "operator ReadWriteAccessData() const");
                         std::println(p_file, "{{");
@@ -1503,7 +1560,7 @@ int main(int argc, char* argv[])
         {
             for (const auto& reg : peripheral.registers)
             {
-                if (false == reg.linear.ro.is_empty())
+                if (false == reg.linear.read_access.is_empty())
                 {
                     if (false == reg.is_looped())
                     {
@@ -1512,14 +1569,14 @@ int main(int argc, char* argv[])
                             p_file, "template<> constexpr bool {0}::{1}::is_read_access_field_v<{0}::{1}::ReadAccessData> = true;", peripheral.name, reg.name);
                     }
 
-                    if (false == reg.linear.ro.flags.empty())
+                    if (false == reg.linear.read_access.flags.empty())
                     {
                         std::println(
                             p_file, "template<> constexpr bool {0}::{1}::is_read_access_field_v<{0}::{1}::ReadAccessFlag> = true;", peripheral.name, reg.name);
                     }
-                    if (false == reg.linear.ro.enums.empty())
+                    if (false == reg.linear.read_access.enums.empty())
                     {
-                        for (const auto& en : reg.linear.ro.enums)
+                        for (const auto& en : reg.linear.read_access.enums)
                         {
                             std::println(p_file,
                                          "template<> constexpr bool {0}::{1}::is_read_access_field_v<{0}::{1}::{2}> = true;",
@@ -1528,9 +1585,9 @@ int main(int argc, char* argv[])
                                          en.name.default_);
                         }
                     }
-                    if (false == reg.linear.ro.bitfields.empty())
+                    if (false == reg.linear.read_access.bitfields.empty())
                     {
-                        for (const auto& bitfield : reg.linear.ro.bitfields)
+                        for (const auto& bitfield : reg.linear.read_access.bitfields)
                         {
                             std::println(p_file,
                                          "template<> constexpr bool {0}::{1}::is_read_access_field_v<{0}::{1}::{2}> = true;",
@@ -1540,7 +1597,7 @@ int main(int argc, char* argv[])
                         }
                     }
                 }
-                if (false == reg.linear.wo.is_empty())
+                if (false == reg.linear.write_access.is_empty())
                 {
                     if (false == reg.is_looped())
                     {
@@ -1550,16 +1607,16 @@ int main(int argc, char* argv[])
                                      reg.name);
                     }
 
-                    if (false == reg.linear.wo.flags.empty())
+                    if (false == reg.linear.write_access.flags.empty())
                     {
                         std::println(p_file,
                                      "template<> constexpr bool {0}::{1}::is_write_access_field_v<{0}::{1}::WriteAccessFlag> = true;",
                                      peripheral.name,
                                      reg.name);
                     }
-                    if (false == reg.linear.wo.enums.empty())
+                    if (false == reg.linear.write_access.enums.empty())
                     {
-                        for (const auto& en : reg.linear.wo.enums)
+                        for (const auto& en : reg.linear.write_access.enums)
                         {
                             std::println(p_file,
                                          "template<> constexpr bool {0}::{1}::is_write_access_field_v<{0}::{1}::{2}> = true;",
@@ -1568,9 +1625,9 @@ int main(int argc, char* argv[])
                                          en.name.default_);
                         }
                     }
-                    if (false == reg.linear.wo.bitfields.empty())
+                    if (false == reg.linear.write_access.bitfields.empty())
                     {
-                        for (const auto& bitfield : reg.linear.wo.bitfields)
+                        for (const auto& bitfield : reg.linear.write_access.bitfields)
                         {
                             std::println(p_file,
                                          "template<> constexpr bool {0}::{1}::is_write_access_field_v<{0}::{1}::{2}> = true;",
@@ -1580,7 +1637,7 @@ int main(int argc, char* argv[])
                         }
                     }
                 }
-                if (false == reg.linear.rw.is_empty())
+                if (false == reg.linear.read_write_access.is_empty())
                 {
                     if (false == reg.is_looped())
                     {
@@ -1591,16 +1648,16 @@ int main(int argc, char* argv[])
                                      reg.name);
                     }
 
-                    if (false == reg.linear.rw.flags.empty())
+                    if (false == reg.linear.read_write_access.flags.empty())
                     {
                         std::println(p_file,
                                      "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}::ReadWriteAccessFlag> = true;",
                                      peripheral.name,
                                      reg.name);
                     }
-                    if (false == reg.linear.rw.enums.empty())
+                    if (false == reg.linear.read_write_access.enums.empty())
                     {
-                        for (const auto& en : reg.linear.rw.enums)
+                        for (const auto& en : reg.linear.read_write_access.enums)
                         {
                             std::println(p_file,
                                          "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}::{2}> = true;",
@@ -1609,9 +1666,9 @@ int main(int argc, char* argv[])
                                          en.name.default_);
                         }
                     }
-                    if (false == reg.linear.rw.bitfields.empty())
+                    if (false == reg.linear.read_write_access.bitfields.empty())
                     {
-                        for (const auto& bitfield : reg.linear.rw.bitfields)
+                        for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                         {
                             std::println(p_file,
                                          "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}::{2}> = true;",
@@ -1622,17 +1679,17 @@ int main(int argc, char* argv[])
                     }
                 }
 
-                if (false == reg.linear.ro.is_empty())
+                if (false == reg.linear.read_access.is_empty())
                 {
                     std::println(
                         p_file, "template<typename Field> concept {0}_{1}_ReadAccess = {0}::{1}::is_read_access_field_v<Field>;", peripheral.name, reg.name);
                 }
-                if (false == reg.linear.wo.is_empty())
+                if (false == reg.linear.write_access.is_empty())
                 {
                     std::println(
                         p_file, "template<typename Field> concept {0}_{1}_WriteAccess = {0}::{1}::is_write_access_field_v<Field>;", peripheral.name, reg.name);
                 }
-                if (false == reg.linear.rw.is_empty())
+                if (false == reg.linear.read_write_access.is_empty())
                 {
                     std::println(p_file,
                                  "template<typename Field> concept {0}_{1}_ReadWriteAccess = {0}::{1}::is_read_write_access_field_v<Field>;",
@@ -1696,7 +1753,7 @@ int main(int argc, char* argv[])
             {
                 for (const auto& reg : peripheral.registers)
                 {
-                    if (false == reg.linear.ro.is_empty())
+                    if (false == reg.linear.read_access.is_empty())
                     {
                         std::println(p_file,
                                      "template<{0}::{1}_{2}_ReadAccess L, {0}::{1}_{2}_ReadAccess R> constexpr inline auto operator | (L left_a, R right_a)",
@@ -1747,7 +1804,7 @@ int main(int argc, char* argv[])
                             get_storage_type(reg.width));
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.wo.is_empty())
+                    if (false == reg.linear.write_access.is_empty())
                     {
                         std::println(p_file,
                                      "template<{0}::{1}_{2}_WriteAccess L, {0}::{1}_{2}_WriteAccess R> constexpr inline auto operator | (L left_a, R right_a)",
@@ -1782,7 +1839,7 @@ int main(int argc, char* argv[])
                             get_storage_type(reg.width));
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.rw.is_empty())
+                    if (false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(
                             p_file,
@@ -1840,7 +1897,7 @@ int main(int argc, char* argv[])
                         std::println(p_file, "}}");
                     }
 
-                    if (false == reg.linear.ro.is_empty() && false == reg.linear.rw.is_empty())
+                    if (false == reg.linear.read_access.is_empty() && false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file,
                                      "template<{0}::{1}_{2}_ReadAccess L, {0}::{1}_{2}_ReadWriteAccess R> requires(true == std::is_enum_v<L> && true == "
@@ -1908,7 +1965,7 @@ int main(int argc, char* argv[])
                                      get_storage_type(reg.width));
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.wo.is_empty() && false == reg.linear.rw.is_empty())
+                    if (false == reg.linear.write_access.is_empty() && false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file,
                                      "template<{0}::{1}_{2}_WriteAccess L, {0}::{1}_{2}_ReadWriteAccess R> requires(true == std::is_enum_v<L> && true == "
@@ -1996,27 +2053,39 @@ int main(int argc, char* argv[])
                                              reg.name,
                                              instance.name.default_);
                                 std::println(p_file, "{{");
-                                std::println(p_file,
-                                             "using UL = std::underlying_type<{0}::{1}::{2}{3}>::type;",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             reg.name,
-                                             false == reg.linear.is_empty() ? "::ReadAccessLooped" : "");
-                                std::println(p_file,
-                                             "using UR = std::underlying_type<{0}::{1}::{2}>::type;",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             instance.name.default_);
-                                std::println(p_file,
-                                             "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UL>(left_a) << "
-                                             "(static_cast<UR>(right_a) * {5}u));",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             reg.name,
-                                             get_access(reg.looped.access),
-                                             instance.name.default_,
-                                             reg.looped.width);
-
+                                if (reg.width <= 4u)
+                                {
+                                    std::println(p_file,
+                                                 "using UL = std::underlying_type<{0}::{1}::{2}{3}>::type;",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 false == reg.linear.is_empty() ? "::ReadAccessLooped" : "");
+                                    std::println(p_file,
+                                                 "using UR = std::underlying_type<{0}::{1}::{2}>::type;",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 instance.name.default_);
+                                    std::println(p_file,
+                                                 "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UL>(left_a) << "
+                                                 "(static_cast<UR>(right_a) * {5}u));",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 get_access(reg.looped.access),
+                                                 instance.name.default_,
+                                                 reg.looped.width);
+                                }
+                                else
+                                {
+                                    std::println(p_file,
+                                                 "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 get_access(reg.looped.access),
+                                                 instance.name.default_);
+                                }
                                 std::println(p_file, "}}");
 
                                 std::println(p_file,
@@ -2055,26 +2124,39 @@ int main(int argc, char* argv[])
                                              reg.name,
                                              instance.name.default_);
                                 std::println(p_file, "{{");
-                                std::println(p_file,
-                                             "using UL = std::underlying_type<{0}::{1}::{2}{3}>::type;",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             reg.name,
-                                             false == reg.linear.is_empty() ? "::WriteAccessLooped" : "");
-                                std::println(p_file,
-                                             "using UR = std::underlying_type<{0}::{1}::{2}>::type;",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             instance.name.default_);
-                                std::println(p_file,
-                                             "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UL>(left_a) << "
-                                             "(static_cast<UR>(right_a) * {5}u));",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             reg.name,
-                                             get_access(reg.looped.access),
-                                             instance.name.default_,
-                                             reg.looped.width);
+                                if (reg.width <= 4u)
+                                {
+                                    std::println(p_file,
+                                                 "using UL = std::underlying_type<{0}::{1}::{2}{3}>::type;",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 false == reg.linear.is_empty() ? "::WriteAccessLooped" : "");
+                                    std::println(p_file,
+                                                 "using UR = std::underlying_type<{0}::{1}::{2}>::type;",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 instance.name.default_);
+                                    std::println(p_file,
+                                                 "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UL>(left_a) << "
+                                                 "(static_cast<UR>(right_a) * {5}u));",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 get_access(reg.looped.access),
+                                                 instance.name.default_,
+                                                 reg.looped.width);
+                                }
+                                else
+                                {
+                                    std::println(p_file,
+                                                 "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 get_access(reg.looped.access),
+                                                 instance.name.default_);
+                                }
 
                                 std::println(p_file, "}}");
                             }
@@ -2088,26 +2170,53 @@ int main(int argc, char* argv[])
                                              reg.name,
                                              instance.name.default_);
                                 std::println(p_file, "{{");
-                                std::println(p_file,
-                                             "using UL = std::underlying_type<{0}::{1}::{2}{3}>::type;",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             reg.name,
-                                             false == reg.linear.is_empty() ? "::ReadWriteAccessLooped" : "");
-                                std::println(p_file,
-                                             "using UR = std::underlying_type<{0}::{1}::{2}>::type;",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             instance.name.default_);
-                                std::println(p_file,
-                                             "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UL>(left_a) << "
-                                             "(static_cast<UR>(right_a) * {5}u));",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             reg.name,
-                                             get_access(reg.looped.access),
-                                             instance.name.default_,
-                                             reg.looped.width);
+                                if (reg.width <= 4u)
+                                {
+                                    std::println(p_file,
+                                                 "using UL = std::underlying_type<{0}::{1}::{2}{3}>::type;",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 false == reg.linear.is_empty() ? "::ReadWriteAccessLooped" : "");
+                                    std::println(p_file,
+                                                 "using UR = std::underlying_type<{0}::{1}::{2}>::type;",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 instance.name.default_);
+                                    std::println(p_file,
+                                                 "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UL>(left_a) << "
+                                                 "(static_cast<UR>(right_a) * {5}u));",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 get_access(reg.looped.access),
+                                                 instance.name.default_,
+                                                 reg.looped.width);
+                                }
+                                else
+                                {
+                                    std::println(p_file,
+                                                 "{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data ret",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 get_access(reg.looped.access),
+                                                 instance.name.default_);
+                                    std::println(p_file, "{{");
+                                    for (std::size_t w = 0u; w < reg.width; w += 4u)
+                                    {
+                                        std::println(p_file, "._{0} = 0x0u{1}", w / 4u, w < reg.width ? "," : "");
+                                    }
+                                    std::println(p_file, "}};");
+                                    std::println(p_file, " auto* p_arr = reinterpret_cast<std::uint32_t*>(&ret);");
+                                    std::println(p_file,
+                                                 "p_arr[(static_cast<std::underlying_type_t<decltype(right_a)>>(right_a) * {0}u) / 32u] = "
+                                                 "static_cast<std::uint32_t>(left_a) << (static_cast<std::uint32_t>(right_a) % ({1}u)) * {0};",
+                                                 reg.looped.width,
+                                                 32u / reg.looped.width);
+                                    std::println(p_file, "return ret;");
+                                }
+
                                 std::println(p_file, "}}");
 
                                 std::println(p_file,
@@ -2119,21 +2228,41 @@ int main(int argc, char* argv[])
                                              get_access(reg.looped.access),
                                              instance.name.default_);
                                 std::println(p_file, "{{");
-                                std::println(p_file,
-                                             "using UT = std::underlying_type<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>::type;",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             reg.name,
-                                             get_access(reg.looped.access),
-                                             instance.name.default_);
-                                std::println(
-                                    p_file,
-                                    "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UT>(left_a) & static_cast<UT>(right_a));",
-                                    peripherial_namespace,
-                                    peripheral.name,
-                                    reg.name,
-                                    get_access(reg.looped.access),
-                                    instance.name.default_);
+                                if (reg.width <= 4u)
+                                {
+                                    std::println(p_file,
+                                                 "using UT = std::underlying_type<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>::type;",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 get_access(reg.looped.access),
+                                                 instance.name.default_);
+                                    std::println(p_file,
+                                                 "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UT>(left_a) & "
+                                                 "static_cast<UT>(right_a));",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 get_access(reg.looped.access),
+                                                 instance.name.default_);
+                                }
+                                else
+                                {
+                                    std::println(p_file,
+                                                 "{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data ret;",
+                                                 peripherial_namespace,
+                                                 peripheral.name,
+                                                 reg.name,
+                                                 get_access(reg.looped.access),
+                                                 instance.name.default_);
+
+                                    for (std::size_t w = 0u; w < reg.width; w += 4u)
+                                    {
+                                        std::println(p_file, "ret._{0} = left_a._{0} & right_a._{0};", w / 4u);
+                                    }
+
+                                    std::println(p_file, "return ret;");
+                                }
                                 std::println(p_file, "}}");
                             }
 
@@ -2146,21 +2275,41 @@ int main(int argc, char* argv[])
                                          get_access(reg.looped.access),
                                          instance.name.default_);
                             std::println(p_file, "{{");
-                            std::println(p_file,
-                                         "using UT = std::underlying_type<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>::type;",
-                                         peripherial_namespace,
-                                         peripheral.name,
-                                         reg.name,
-                                         get_access(reg.looped.access),
-                                         instance.name.default_);
-                            std::println(
-                                p_file,
-                                "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UT>(left_a) | static_cast<UT>(right_a));",
-                                peripherial_namespace,
-                                peripheral.name,
-                                reg.name,
-                                get_access(reg.looped.access),
-                                instance.name.default_);
+                            if (reg.width <= 4u)
+                            {
+                                std::println(p_file,
+                                             "using UT = std::underlying_type<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>::type;",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             get_access(reg.looped.access),
+                                             instance.name.default_);
+                                std::println(
+                                    p_file,
+                                    "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UT>(left_a) | static_cast<UT>(right_a));",
+                                    peripherial_namespace,
+                                    peripheral.name,
+                                    reg.name,
+                                    get_access(reg.looped.access),
+                                    instance.name.default_);
+                            }
+                            else
+                            {
+                                std::println(p_file,
+                                             "{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data ret;",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             get_access(reg.looped.access),
+                                             instance.name.default_);
+
+                                for (std::size_t w = 0u; w < reg.width; w += 4u)
+                                {
+                                    std::println(p_file, "ret._{0} = left_a._{0} | right_a._{0};", w / 4u);
+                                }
+
+                                std::println(p_file, "return ret;");
+                            }
                             std::println(p_file, "}}");
                         }
                     }
@@ -2190,7 +2339,7 @@ int main(int argc, char* argv[])
                     // TODO: implementation
                 }
 
-                for (const auto& flag : reg.linear.ro.flags)
+                for (const auto& flag : reg.linear.read_access.flags)
                 {
                     std::println(p_file,
                                  "constexpr auto {0} = {1}::{2}::{3}::{4};",
@@ -2200,7 +2349,7 @@ int main(int argc, char* argv[])
                                  reg.name,
                                  flag.name.default_);
                 }
-                for (const auto& flag : reg.linear.wo.flags)
+                for (const auto& flag : reg.linear.write_access.flags)
                 {
                     std::println(p_file,
                                  "constexpr auto {0} = {1}::{2}::{3}::{4};",
@@ -2210,7 +2359,7 @@ int main(int argc, char* argv[])
                                  reg.name,
                                  flag.name.default_);
                 }
-                for (const auto& flag : reg.linear.rw.flags)
+                for (const auto& flag : reg.linear.read_write_access.flags)
                 {
                     std::println(p_file,
                                  "constexpr auto {0} = {1}::{2}::{3}::{4};",
@@ -2221,7 +2370,7 @@ int main(int argc, char* argv[])
                                  flag.name.default_);
                 }
 
-                for (const auto& en : reg.linear.ro.enums)
+                for (const auto& en : reg.linear.read_access.enums)
                 {
                     for (const auto& field : en.enums)
                     {
@@ -2235,7 +2384,7 @@ int main(int argc, char* argv[])
                                      field.name.default_);
                     }
                 }
-                for (const auto& en : reg.linear.wo.enums)
+                for (const auto& en : reg.linear.write_access.enums)
                 {
                     for (const auto& field : en.enums)
                     {
@@ -2249,7 +2398,7 @@ int main(int argc, char* argv[])
                                      field.name.default_);
                     }
                 }
-                for (const auto& en : reg.linear.rw.enums)
+                for (const auto& en : reg.linear.read_write_access.enums)
                 {
                     for (const auto& field : en.enums)
                     {
@@ -2264,7 +2413,7 @@ int main(int argc, char* argv[])
                     }
                 }
 
-                for (const auto& bitfield : reg.linear.ro.bitfields)
+                for (const auto& bitfield : reg.linear.read_access.bitfields)
                 {
                     std::println(p_file,
                                  "using {0} = {1}::{2}::{3}::{4};",
@@ -2274,7 +2423,7 @@ int main(int argc, char* argv[])
                                  reg.name,
                                  bitfield.name.default_);
                 }
-                for (const auto& bitfield : reg.linear.wo.bitfields)
+                for (const auto& bitfield : reg.linear.write_access.bitfields)
                 {
                     std::println(p_file,
                                  "using {0} = {1}::{2}::{3}::{4};",
@@ -2284,7 +2433,7 @@ int main(int argc, char* argv[])
                                  reg.name,
                                  bitfield.name.default_);
                 }
-                for (const auto& bitfield : reg.linear.rw.bitfields)
+                for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                 {
                     std::println(p_file,
                                  "using {0} = {1}::{2}::{3}::{4};",

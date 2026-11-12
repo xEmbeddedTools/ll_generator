@@ -128,13 +128,13 @@ struct UniversalDeviceDescriptor
                         }
                     };
 
-                    Fields wo;
-                    Fields ro;
-                    Fields rw;
+                    Fields write_access;
+                    Fields read_access;
+                    Fields read_write_access;
 
                     bool is_empty() const
                     {
-                        return wo.is_empty() && ro.is_empty() && rw.is_empty();
+                        return this->write_access.is_empty() && this->read_access.is_empty() && this->read_write_access.is_empty();
                     }
                 } linear;
                 struct Looped
