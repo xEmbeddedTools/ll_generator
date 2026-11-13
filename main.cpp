@@ -973,7 +973,13 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            // TODO: implementation
+                            std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
+                            std::println(p_file, "const std::size_t shift = ((p_this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
+                            std::println(
+                                p_file,
+                                "bit::flag::set(&(p_arr[(p_this->index * {0}u) / 32u]), 0x{1:X}u << shift, static_cast<std::uint32_t>(enum_a) << shift);",
+                                reg.looped.width,
+                                get_bitmask(reg.looped.width));
                         }
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
@@ -1000,8 +1006,14 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(p_file, "return {{}};");
-                            // TODO: implementation
+                            std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
+                            std::println(p_file, "const std::size_t shift = ((p_this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
+                            std::println(p_file,
+                                         "return static_cast<{0}::{1}>(p_arr[(p_this->index * {2}u) / 32u] >> (shift) & 0x{3:X}u);",
+                                         peripheral.name,
+                                         reg.name,
+                                         reg.looped.width,
+                                         get_bitmask(reg.looped.width));
                         }
                         std::println(p_file, "}}");
                     }
