@@ -1253,27 +1253,27 @@ int main(int argc, char* argv[])
                         std::println(p_file, "Indexed operator[]({} index_a){{return {{}};}}", reg.looped.indexer.name);
                     }
 
-                    if (false == reg.linear.read_access.is_empty())
+                    if (false == reg.linear.read_access.is_empty() || (true == reg.is_looped() && "ro" == reg.looped.access))
                     {
-                        std::println(p_file, "enum class ReadAccessData : {};", get_storage_type(reg.width));
+                        std::println(p_file, "{}", get_storage_type_declaration("ReadAccessData", reg.width));
                     }
-                    if (false == reg.linear.write_access.is_empty())
+                    if (false == reg.linear.write_access.is_empty() || (true == reg.is_looped() && "wo" == reg.looped.access))
                     {
-                        std::println(p_file, "enum class WriteAccessData : {};", get_storage_type(reg.width));
+                        std::println(p_file, "{}", get_storage_type_declaration("WriteAccessData", reg.width));
                     }
-                    if (false == reg.linear.read_write_access.is_empty())
+                    if (false == reg.linear.read_write_access.is_empty() || (true == reg.is_looped() && "rw" == reg.looped.access))
                     {
-                        std::println(p_file, "enum class ReadWriteAccessData : {};", get_storage_type(reg.width));
+                        std::println(p_file, "{}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
                     }
-                    if (false == reg.linear.read_access.is_empty())
+                    if (false == reg.linear.read_access.is_empty() || (true == reg.looped && "ro" == reg.looped.access))
                     {
                         std::println(p_file, "template<typename T> static constexpr bool is_read_access_field_v = false;");
                     }
-                    if (false == reg.linear.write_access.is_empty())
+                    if (false == reg.linear.write_access.is_empty() || (true == reg.looped && "wo" == reg.looped.access))
                     {
                         std::println(p_file, "template<typename T> static constexpr bool is_write_access_field_v = false;");
                     }
-                    if (false == reg.linear.read_write_access.is_empty())
+                    if (false == reg.linear.read_write_access.is_empty() || (true == reg.looped && "rw" == reg.looped.access))
                     {
                         std::println(p_file, "template<typename T> static constexpr bool is_read_write_access_field_v = false;");
                     }
@@ -1506,13 +1506,17 @@ int main(int argc, char* argv[])
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.read_write_access.is_empty())
+                    if (false == reg.linear.read_write_access.is_empty() ||
+                        (false == peripheral.is_indexed() && true == reg.is_looped() && "rw" == reg.looped.access))
                     {
                         if (false == reg.linear.read_write_access.flags.empty())
                         {
                             std::println(p_file, "{0}& operator = (ReadWriteAccessFlag flag_a)", reg.name);
                             std::println(p_file, "{{");
-                            std::println(p_file, "this->data = static_cast<{0}>(flag_a);", get_storage_type(reg.width));
+                            if (reg.width <= 4u)
+                            {
+                                std::println(p_file, "this->data = static_cast<{0}>(flag_a);", get_storage_type(reg.width));
+                            }
                             std::println(p_file, "return *this;");
                             std::println(p_file, "}}");
                         }
@@ -1540,7 +1544,10 @@ int main(int argc, char* argv[])
 
                         std::println(p_file, "{0}& operator = (ReadWriteAccessData data_a)", reg.name);
                         std::println(p_file, "{{");
-                        std::println(p_file, "this->data = static_cast<{0}>(data_a);", get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file, "this->data = static_cast<{0}>(data_a);", get_storage_type(reg.width));
+                        }
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
                     }
@@ -1653,7 +1660,7 @@ int main(int argc, char* argv[])
         {
             for (const auto& reg : peripheral.registers)
             {
-                if (false == reg.linear.read_access.is_empty())
+                if (false == reg.linear.read_access.is_empty() || (true == reg.looped && "ro" == reg.looped.access))
                 {
                     if (false == reg.is_looped())
                     {
@@ -1690,7 +1697,7 @@ int main(int argc, char* argv[])
                         }
                     }
                 }
-                if (false == reg.linear.write_access.is_empty())
+                if (false == reg.linear.write_access.is_empty() || (true == reg.looped && "wo" == reg.looped.access))
                 {
                     if (false == reg.is_looped())
                     {
@@ -1730,13 +1737,21 @@ int main(int argc, char* argv[])
                         }
                     }
                 }
-                if (false == reg.linear.read_write_access.is_empty())
+                if (false == peripheral.is_indexed() && (false == reg.linear.read_write_access.is_empty() || (true == reg.looped && "rw" == reg.looped.access)))
                 {
                     if (false == reg.is_looped())
                     {
                         std::println(p_file, "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
                         std::println(p_file,
                                      "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}::ReadWriteAccessData> = true;",
+                                     peripheral.name,
+                                     reg.name);
+                    }
+                    else
+                    {
+                        std::println(p_file, "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
+                        std::println(p_file,
+                                     "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}::ReadWriteAccessLooped> = true;",
                                      peripheral.name,
                                      reg.name);
                     }
@@ -1772,17 +1787,17 @@ int main(int argc, char* argv[])
                     }
                 }
 
-                if (false == reg.linear.read_access.is_empty())
+                if (false == reg.linear.read_access.is_empty() || (false == peripheral.is_indexed() && true == reg.looped && "ro" == reg.looped.access))
                 {
                     std::println(
                         p_file, "template<typename Field> concept {0}_{1}_ReadAccess = {0}::{1}::is_read_access_field_v<Field>;", peripheral.name, reg.name);
                 }
-                if (false == reg.linear.write_access.is_empty())
+                if (false == reg.linear.write_access.is_empty() || (false == peripheral.is_indexed() && true == reg.looped && "wo" == reg.looped.access))
                 {
                     std::println(
                         p_file, "template<typename Field> concept {0}_{1}_WriteAccess = {0}::{1}::is_write_access_field_v<Field>;", peripheral.name, reg.name);
                 }
-                if (false == reg.linear.read_write_access.is_empty())
+                if (false == reg.linear.read_write_access.is_empty() || (false == peripheral.is_indexed() && true == reg.looped && "rw" == reg.looped.access))
                 {
                     std::println(p_file,
                                  "template<typename Field> concept {0}_{1}_ReadWriteAccess = {0}::{1}::is_read_write_access_field_v<Field>;",
@@ -1846,7 +1861,8 @@ int main(int argc, char* argv[])
             {
                 for (const auto& reg : peripheral.registers)
                 {
-                    if (false == reg.linear.read_access.is_empty())
+                    if (false == reg.linear.read_access.is_empty() ||
+                        (false == peripheral.is_indexed() && true == reg.is_looped() && "ro" == reg.looped.access))
                     {
                         std::println(p_file,
                                      "template<{0}::{1}_{2}_ReadAccess L, {0}::{1}_{2}_ReadAccess R> constexpr inline auto operator | (L left_a, R right_a)",
@@ -1854,14 +1870,22 @@ int main(int argc, char* argv[])
                                      peripheral.name,
                                      reg.name);
                         std::println(p_file, "{{");
-                        std::println(p_file, "using ReadAccessData = {0}::{1}::{2}::ReadAccessData;", peripherial_namespace, peripheral.name, reg.name);
-                        std::println(p_file,
-                                     "return static_cast<ReadAccessData>(static_cast<{3}>(static_cast<ReadAccessData>(left_a)) | "
-                                     "static_cast<{3}>(static_cast<ReadAccessData>(right_a)));",
-                                     peripherial_namespace,
-                                     peripheral.name,
-                                     reg.name,
-                                     get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file, "using ReadAccessData = {0}::{1}::{2}::ReadAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file,
+                                         "return static_cast<ReadAccessData>(static_cast<{3}>(static_cast<ReadAccessData>(left_a)) | "
+                                         "static_cast<{3}>(static_cast<ReadAccessData>(right_a)));",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            std::println(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                        }
                         std::println(p_file, "}}");
 
                         std::println(p_file,
@@ -1870,14 +1894,23 @@ int main(int argc, char* argv[])
                                      peripheral.name,
                                      reg.name);
                         std::println(p_file, "{{");
-                        std::println(p_file, "using ReadAccessData = {0}::{1}::{2}::ReadAccessData;", peripherial_namespace, peripheral.name, reg.name);
-                        std::println(p_file,
-                                     "return static_cast<ReadAccessData>(static_cast<{3}>(static_cast<ReadAccessData>(left_a)) & "
-                                     "static_cast<{3}>(static_cast<ReadAccessData>(right_a)));",
-                                     peripherial_namespace,
-                                     peripheral.name,
-                                     reg.name,
-                                     get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file, "using ReadAccessData = {0}::{1}::{2}::ReadAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file,
+                                         "return static_cast<ReadAccessData>(static_cast<{3}>(static_cast<ReadAccessData>(left_a)) & "
+                                         "static_cast<{3}>(static_cast<ReadAccessData>(right_a)));",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            std::println(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                        }
+
                         std::println(p_file, "}}");
 
                         std::println(p_file,
@@ -1887,17 +1920,26 @@ int main(int argc, char* argv[])
                                      peripheral.name,
                                      reg.name);
                         std::println(p_file, "{{");
-                        std::println(p_file, "using ReadAccessData = {0}::{1}::{2}::ReadAccessData;", peripherial_namespace, peripheral.name, reg.name);
-                        std::println(
-                            p_file,
-                            "return (static_cast<{3}>(static_cast<ReadAccessData>(left_a)) == static_cast<{3}>(static_cast<ReadAccessData>(right_a)));",
-                            peripherial_namespace,
-                            peripheral.name,
-                            reg.name,
-                            get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file, "using ReadAccessData = {0}::{1}::{2}::ReadAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(
+                                p_file,
+                                "return (static_cast<{3}>(static_cast<ReadAccessData>(left_a)) == static_cast<{3}>(static_cast<ReadAccessData>(right_a)));",
+                                peripherial_namespace,
+                                peripheral.name,
+                                reg.name,
+                                get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            std::println(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                        }
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.write_access.is_empty())
+                    if (false == reg.linear.write_access.is_empty() ||
+                        (false == peripheral.is_indexed() && true == reg.is_looped() && "wo" == reg.looped.access))
                     {
                         std::println(p_file,
                                      "template<{0}::{1}_{2}_WriteAccess L, {0}::{1}_{2}_WriteAccess R> constexpr inline auto operator | (L left_a, R right_a)",
@@ -1905,14 +1947,22 @@ int main(int argc, char* argv[])
                                      peripheral.name,
                                      reg.name);
                         std::println(p_file, "{{");
-                        std::println(p_file, "using WriteAccessData = {0}::{1}::{2}::WriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
-                        std::println(p_file,
-                                     "return static_cast<WriteAccessData>(static_cast<{3}>(static_cast<WriteAccessData>(left_a)) | "
-                                     "static_cast<{3}>(static_cast<WriteAccessData>(right_a)));",
-                                     peripherial_namespace,
-                                     peripheral.name,
-                                     reg.name,
-                                     get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file, "using WriteAccessData = {0}::{1}::{2}::WriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file,
+                                         "return static_cast<WriteAccessData>(static_cast<{3}>(static_cast<WriteAccessData>(left_a)) | "
+                                         "static_cast<{3}>(static_cast<WriteAccessData>(right_a)));",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            std::println(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                        }
                         std::println(p_file, "}}");
 
                         std::println(p_file,
@@ -1922,17 +1972,26 @@ int main(int argc, char* argv[])
                                      peripheral.name,
                                      reg.name);
                         std::println(p_file, "{{");
-                        std::println(p_file, "using WriteAccessData = {0}::{1}::{2}::WriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
-                        std::println(
-                            p_file,
-                            "return (static_cast<{3}>(static_cast<WriteAccessData>(left_a)) == static_cast<{3}>(static_cast<WriteAccessData>(right_a)));",
-                            peripherial_namespace,
-                            peripheral.name,
-                            reg.name,
-                            get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file, "using WriteAccessData = {0}::{1}::{2}::WriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(
+                                p_file,
+                                "return (static_cast<{3}>(static_cast<WriteAccessData>(left_a)) == static_cast<{3}>(static_cast<WriteAccessData>(right_a)));",
+                                peripherial_namespace,
+                                peripheral.name,
+                                reg.name,
+                                get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            std::println(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                        }
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.read_write_access.is_empty())
+                    if (false == reg.linear.read_write_access.is_empty() ||
+                        (false == peripheral.is_indexed() && true == reg.is_looped() && "rw" == reg.looped.access))
                     {
                         std::println(
                             p_file,
@@ -1941,15 +2000,23 @@ int main(int argc, char* argv[])
                             peripheral.name,
                             reg.name);
                         std::println(p_file, "{{");
-                        std::println(
-                            p_file, "using ReadWriteAccessData = {0}::{1}::{2}::ReadWriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
-                        std::println(p_file,
-                                     "return static_cast<ReadWriteAccessData>(static_cast<{3}>(static_cast<ReadWriteAccessData>(left_a)) | "
-                                     "static_cast<{3}>(static_cast<ReadWriteAccessData>(right_a)));",
-                                     peripherial_namespace,
-                                     peripheral.name,
-                                     reg.name,
-                                     get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(
+                                p_file, "using ReadWriteAccessData = {0}::{1}::{2}::ReadWriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file,
+                                         "return static_cast<ReadWriteAccessData>(static_cast<{3}>(static_cast<ReadWriteAccessData>(left_a)) | "
+                                         "static_cast<{3}>(static_cast<ReadWriteAccessData>(right_a)));",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            std::println(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                        }
                         std::println(p_file, "}}");
 
                         std::println(
@@ -1959,15 +2026,23 @@ int main(int argc, char* argv[])
                             peripheral.name,
                             reg.name);
                         std::println(p_file, "{{");
-                        std::println(
-                            p_file, "using ReadWriteAccessData = {0}::{1}::{2}::ReadWriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
-                        std::println(p_file,
-                                     "return static_cast<ReadWriteAccessData>(static_cast<{3}>(static_cast<ReadWriteAccessData>(left_a)) & "
-                                     "static_cast<{3}>(static_cast<ReadWriteAccessData>(right_a)));",
-                                     peripherial_namespace,
-                                     peripheral.name,
-                                     reg.name,
-                                     get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(
+                                p_file, "using ReadWriteAccessData = {0}::{1}::{2}::ReadWriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file,
+                                         "return static_cast<ReadWriteAccessData>(static_cast<{3}>(static_cast<ReadWriteAccessData>(left_a)) & "
+                                         "static_cast<{3}>(static_cast<ReadWriteAccessData>(right_a)));",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            std::println(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                        }
                         std::println(p_file, "}}");
 
                         std::println(
@@ -1978,15 +2053,23 @@ int main(int argc, char* argv[])
                             peripheral.name,
                             reg.name);
                         std::println(p_file, "{{");
-                        std::println(
-                            p_file, "using ReadWriteAccessData = {0}::{1}::{2}::ReadWriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
-                        std::println(p_file,
-                                     "return (static_cast<{3}>(static_cast<ReadWriteAccessData>(left_a)) == "
-                                     "static_cast<{3}>(static_cast<ReadWriteAccessData>(right_a)));",
-                                     peripherial_namespace,
-                                     peripheral.name,
-                                     reg.name,
-                                     get_storage_type(reg.width));
+                        if (reg.width <= 4u)
+                        {
+                            std::println(
+                                p_file, "using ReadWriteAccessData = {0}::{1}::{2}::ReadWriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file,
+                                         "return (static_cast<{3}>(static_cast<ReadWriteAccessData>(left_a)) == "
+                                         "static_cast<{3}>(static_cast<ReadWriteAccessData>(right_a)));",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_storage_type(reg.width));
+                        }
+                        else
+                        {
+                            std::println(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                        }
                         std::println(p_file, "}}");
                     }
 
@@ -2126,6 +2209,23 @@ int main(int argc, char* argv[])
                                      get_storage_type(reg.width));
                         std::println(p_file, "}}");
                     }
+
+                    if (true == reg.looped)
+                    {
+                        if ("rw" == reg.looped.access)
+                        {
+                            std::println(p_file,
+                                         "inline auto operator << ({0}::{1}::{2}::{3}Looped left_a, {0}::{1}::{2}::{4} right_a)",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_access(reg.looped.access),
+                                         reg.looped.indexer.name);
+                            std::println(p_file, "{{");
+                            std::println(p_file, "return {0}::{1}::{2}{{}};", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file, "}}");
+                        }
+                    }
                 }
             }
             else // indexed peripheral
@@ -2171,6 +2271,7 @@ int main(int argc, char* argv[])
                                 }
                                 else
                                 {
+                                    // TODO: implementation (rw version is implemented)
                                     std::println(p_file,
                                                  "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
                                                  peripherial_namespace,
@@ -2242,6 +2343,7 @@ int main(int argc, char* argv[])
                                 }
                                 else
                                 {
+                                    // TODO: implementation (rw version is implemented)
                                     std::println(p_file,
                                                  "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
                                                  peripherial_namespace,

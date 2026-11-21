@@ -254,7 +254,7 @@ struct UniversalDeviceDescriptor
 
                 bool is_looped() const
                 {
-                    return 0u != this->looped.count && 0u != this->looped.width;
+                    return looped;
                 }
             };
             struct Instance
