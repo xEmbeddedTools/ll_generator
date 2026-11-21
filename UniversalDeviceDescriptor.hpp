@@ -139,11 +139,62 @@ struct UniversalDeviceDescriptor
                 } linear;
                 struct Looped
                 {
+                    struct Indexer
+                    {
+                        struct Item
+                        {
+                            struct Name
+                            {
+                                std::string_view default_;
+                                std::string_view macro;
+
+                                Name() = default;
+                                Name(const xjson::Document::Object& node_a)
+                                    : default_(node_a.get<xjson::Document::Value>("default"))
+                                    , macro(node_a.get<xjson::Document::Value>("macro"))
+                                {
+                                }
+                            };
+
+                            Name name;
+                            std::uint32_t value;
+
+                            std::vector<std::string_view> variants;
+
+                            Item() = default;
+                            Item(const xjson::Document::Object& node_a)
+                                : name(node_a.get<xjson::Document::Object>("name"))
+                            {
+                                const auto value_value = node_a.get<xjson::Document::Value>("value");
+
+                                if (std::errc {} != std::from_chars(value_value.p_data, value_value.p_data + value_value.length, this->value).ec)
+                                {
+                                    this->value = std::numeric_limits<decltype(this->value)>::max();
+                                }
+                            }
+                        };
+
+                        std::string_view name;
+                        std::vector<Item> items;
+
+                        Indexer() = default;
+                        Indexer(const xjson::Document::Object& node_a)
+                            : name(node_a.get<xjson::Document::Value>("name"))
+                        {
+                        }
+
+                        operator bool() const
+                        {
+                            return false == this->name.empty() && false == this->items.empty();
+                        }
+                    };
+
                     std::string_view access;
                     std::size_t width = 0u;
                     std::size_t offset = 0u;
                     std::size_t count = 0u;
 
+                    Indexer indexer;
                     std::vector<Field::Enum> enums;
 
                     Looped() = default;
@@ -166,6 +217,11 @@ struct UniversalDeviceDescriptor
                         {
                             this->count = std::numeric_limits<decltype(this->count)>::max();
                         }
+                    }
+
+                    operator bool() const
+                    {
+                        return false == this->access.empty() && 0u != this->width && 0u != this->count;
                     }
                 } looped;
 
@@ -271,9 +327,17 @@ struct UniversalDeviceDescriptor
 
             bool is_indexed() const
             {
-                for (const auto reg : this->registers)
+                for (const auto& reg : this->registers)
                 {
                     if (false == reg.is_looped())
+                    {
+                        return false;
+                    }
+                }
+
+                for (const auto& instance : this->instances)
+                {
+                    if (true == instance.indexers.empty())
                     {
                         return false;
                     }

@@ -619,6 +619,7 @@ int main(int argc, char* argv[])
                 if (looped_field_node.fields_count > 0u)
                 {
                     const auto enums_node = looped_field_node.get<xjson::Document::Array>("enums");
+                    const auto indexer_node = looped_field_node.get<xjson::Document::Object>("indexer");
 
                     UniversalDeviceDescriptor::Bus::Peripheral::Register::Looped looped_register(looped_field_node);
 
@@ -651,6 +652,23 @@ int main(int argc, char* argv[])
                     if ("rw" == looped_register.access)
                     {
                         reg.read_write_mask = mask;
+                    }
+
+                    if (true == indexer_node)
+                    {
+                        UniversalDeviceDescriptor::Bus::Peripheral::Register::Looped::Indexer looped_register_indexer(indexer_node);
+
+                        const auto items_node = indexer_node.get<xjson::Document::Array>("items");
+
+                        for (std::size_t item_index = 0u; item_index < items_node.elements_count; item_index++)
+                        {
+                            const auto item_node = items_node.get<xjson::Document::Object>(item_index);
+
+                            UniversalDeviceDescriptor::Bus::Peripheral::Register::Looped::Indexer::Item looped_register_indexer_item(item_node);
+                            looped_register_indexer.items.push_back(looped_register_indexer_item);
+                        }
+
+                        reg.looped.indexer = looped_register_indexer;
                     }
                 }
 
@@ -1198,6 +1216,43 @@ int main(int argc, char* argv[])
                     std::println(p_file, "struct {0}", reg.name);
                     std::println(p_file, "{{");
 
+                    if (reg.width > 4u)
+                    {
+                        std::println(p_file, "{}", get_storage_type_declaration("Data", reg.width));
+                    }
+
+                    // index register
+                    if (true == reg.looped.indexer)
+                    {
+                        std::println(p_file, "enum class {} : std::uint32_t", reg.looped.indexer.name);
+                        std::println(p_file, "{{");
+                        for (const auto& en : reg.looped.indexer.items)
+                        {
+                            std::println(p_file, "{} = {}u{}", en.name.default_, en.value, &en != &(reg.looped.indexer.items.back()) ? "," : "");
+                        }
+                        std::println(p_file, "}};");
+
+                        // looped flags
+                        std::println(p_file, "enum class {0}Looped : {1}", get_access(reg.looped.access), get_storage_type(reg.width));
+                        std::println(p_file, "{{");
+                        for (const auto& field : reg.looped.enums)
+                        {
+                            std::println(p_file, "{0} = {1}u{2}", field.name.default_, field.value, &field != &(reg.looped.enums.back()) ? "," : "");
+                        }
+                        std::println(p_file, "}};");
+                        std::println(p_file, "using enum {0}Looped;", get_access(reg.looped.access));
+
+                        std::println(p_file, "struct Indexed");
+                        std::println(p_file, "{{");
+                        std::println(p_file, "Indexed operator = ({0}Looped data_a)", get_access(reg.looped.access));
+                        std::println(p_file, "{{");
+                        std::println(p_file, "return *this;");
+                        std::println(p_file, "}}");
+                        std::println(p_file, "}};");
+
+                        std::println(p_file, "Indexed operator[]({} index_a){{return {{}};}}", reg.looped.indexer.name);
+                    }
+
                     if (false == reg.linear.read_access.is_empty())
                     {
                         std::println(p_file, "enum class ReadAccessData : {};", get_storage_type(reg.width));
@@ -1513,7 +1568,15 @@ int main(int argc, char* argv[])
                     }
 
                     std::println(p_file, "private:");
-                    std::println(p_file, "volatile {} data;", get_storage_type(reg.width));
+
+                    if (reg.width <= 4u)
+                    {
+                        std::println(p_file, "volatile {} data;", get_storage_type(reg.width));
+                    }
+                    else
+                    {
+                        std::println(p_file, "Data data;");
+                    }
 
                     if (0x0u != reg.read_mask)
                     {
