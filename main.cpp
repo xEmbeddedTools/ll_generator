@@ -1246,11 +1246,39 @@ int main(int argc, char* argv[])
                         std::println(p_file, "{{");
                         std::println(p_file, "Indexed operator = ({0}Looped data_a)", get_access(reg.looped.access));
                         std::println(p_file, "{{");
+                        std::println(p_file, "volatile auto* p_r = p_parent->get_ptr();");
+                        if (reg.width <= 4u)
+                        {
+                            // TODO: implementation
+                        }
+                        else
+                        {
+                            std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
+                            std::println(p_file, "const std::size_t shift = ((this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
+                            std::println(
+                                p_file,
+                                "bit::flag::set(&(p_arr[(this->index * {0}u) / {1}u]), 0x{2:X}u << shift, static_cast<std::uint32_t>(data_a) << shift);",
+                                reg.looped.width,
+                                32u - (32u % reg.looped.width),
+                                get_bitmask(reg.looped.width));
+                        }
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
+                        std::println(p_file, "private:");
+                        std::println(p_file, "Indexed({0}* p_parent_a, std::size_t index_a)", reg.name);
+                        std::println(p_file, ":p_parent(p_parent_a)");
+                        std::println(p_file, ",index(index_a)");
+                        std::println(p_file, "{{");
+                        std::println(p_file, "}}");
+                        std::println(p_file, "{0}* p_parent;", reg.name);
+                        std::println(p_file, "std::size_t index;");
+                        std::println(p_file, "friend struct {0};", reg.name);
                         std::println(p_file, "}};");
 
-                        std::println(p_file, "Indexed operator[]({} index_a){{return {{}};}}", reg.looped.indexer.name);
+                        std::println(p_file, "Indexed operator[]({0} index_a)", reg.looped.indexer.name);
+                        std::println(p_file, "{{");
+                        std::println(p_file, "return Indexed{{this, static_cast<std::size_t>(index_a)}};");
+                        std::println(p_file, "}}");
                     }
 
                     if (false == reg.linear.read_access.is_empty() || (true == reg.is_looped() && "ro" == reg.looped.access))
@@ -1604,6 +1632,15 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "constexpr static std::uint32_t read_write_mask = 0x{0:X}u;", reg.read_write_mask);
                     }
+
+                    if (true == reg.is_looped())
+                    {
+                        std::println(p_file, "volatile {0}* get_ptr()", reg.width <= 4u ? get_storage_type(reg.width) : "Data");
+                        std::println(p_file, "{{");
+                        std::println(p_file, "return &(this->data);");
+                        std::println(p_file, "}}");
+                    }
+
                     std::println(p_file, "}};");
                 }
                 std::println(p_file, "struct Object");
@@ -2234,6 +2271,7 @@ int main(int argc, char* argv[])
                     {
                         if ("wo" == reg.looped.access)
                         {
+                            // TODO: implementation
                         }
 
                         if ("rw" == reg.looped.access)
