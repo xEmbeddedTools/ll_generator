@@ -1942,8 +1942,6 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(
-                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
                         }
                         std::println(p_file, "}}");
                     }
@@ -2024,7 +2022,12 @@ int main(int argc, char* argv[])
                         else
                         {
                             std::println(
-                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                                p_file, "{0}::{1}::{2}::{3}Data ret;", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                            for (std::size_t i = 0; i < reg.width / 4u; i++)
+                            {
+                                std::println(p_file, "ret._{0} = left_a._{0} | right_a._{0};", i);
+                            }
+                            std::println(p_file, "return ret;");
                         }
                         std::println(p_file, "}}");
 
@@ -2050,7 +2053,12 @@ int main(int argc, char* argv[])
                         else
                         {
                             std::println(
-                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                                p_file, "{0}::{1}::{2}::{3}Data ret;", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                            for (std::size_t i = 0; i < reg.width / 4u; i++)
+                            {
+                                std::println(p_file, "ret._{0} = left_a._{0} & right_a._{0};", i);
+                            }
+                            std::println(p_file, "return ret;");
                         }
                         std::println(p_file, "}}");
 
@@ -2076,8 +2084,11 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(
-                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                            std::print(p_file, "return ");
+                            for (std::size_t i = 0u; i < reg.width / 4u; i++)
+                            {
+                                std::println(p_file, "left_a._{0} == right_a._{0} {1}", i, i + 1u < reg.width / 4u ? "&&" : ";");
+                            }
                         }
                         std::println(p_file, "}}");
                     }
