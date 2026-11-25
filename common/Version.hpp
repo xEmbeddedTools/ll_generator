@@ -15,6 +15,7 @@
 
 // std
 #include <cstdint>
+#include <format>
 
 namespace common {
 struct Version
@@ -24,3 +25,16 @@ struct Version
     std::uint32_t path;
 };
 } // namespace common
+
+template<> struct std::formatter<common::Version>
+{
+    constexpr auto parse(std::format_parse_context& context_a)
+    {
+        return context_a.begin();
+    }
+
+    auto format(const common::Version& version_a, std::format_context& context_a) const
+    {
+        return std::format_to(context_a.out(), "{}.{}.{}", version_a.major, version_a.minor, version_a.path);
+    }
+};

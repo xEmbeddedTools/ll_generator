@@ -132,10 +132,6 @@ std::string_view get_storage_type(std::size_t width_a)
     return "";
 }
 
-/* TODO:
- * inny niz domyslny Data powinien miec konstruktor kopiujacy z Data. Jesli rejestr ma enumy w linear, i maja taki sam access, to powinien byc konstruktor
- * kopiujacy ktory takie pola przyjmuje
- */
 std::string get_storage_type_declaration(std::string_view name_a, std::size_t width_a)
 {
     if (width_a <= 4u)
@@ -722,7 +718,7 @@ int main(int argc, char* argv[])
     std::println(p_file, "#pragma once\n");
     std::println(p_file, "{}", r::eula);
     std::println(p_file, "// Generation date: {}", local_time);
-    std::println(p_file, "// Generator version: {}.{}.{}", generator_version.major, generator_version.minor, generator_version.path);
+    std::println(p_file, "// Generator version: {}", generator_version);
     std::println(p_file, "// UDD version: {}\n", udd.version);
 
     std::println(p_file, "// std");
@@ -821,10 +817,12 @@ int main(int argc, char* argv[])
                                 if (false == reg.linear.read_access.enums.empty())
                                 {
                                     // TODO implement
+                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                                 }
                                 if (false == reg.linear.read_access.bitfields.empty())
                                 {
                                     // TODO implement
+                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                                 }
                             }
                             if (false == reg.linear.write_access.is_empty())
@@ -847,10 +845,12 @@ int main(int argc, char* argv[])
                                 if (false == reg.linear.write_access.enums.empty())
                                 {
                                     // TODO implement
+                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                                 }
                                 if (false == reg.linear.write_access.bitfields.empty())
                                 {
                                     // TODO implement
+                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                                 }
                             }
                             if (false == reg.linear.read_write_access.is_empty())
@@ -1273,6 +1273,7 @@ int main(int argc, char* argv[])
                         if (reg.width <= 4u)
                         {
                             // TODO: implementation
+                            std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                         }
                         else
                         {
@@ -1497,10 +1498,12 @@ int main(int argc, char* argv[])
                         if (false == reg.linear.read_access.is_empty() || (true == reg.is_looped() && "ro" == reg.looped.access))
                         {
                             // TODO: implementation
+                            std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                         }
                         if (false == reg.linear.write_access.is_empty() || (true == reg.is_looped() && "wo" == reg.looped.access))
                         {
                             // TODO: implementation
+                            std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                         }
                         if (false == reg.linear.read_write_access.is_empty() || (true == reg.is_looped() && "rw" == reg.looped.access))
                         {
@@ -2402,6 +2405,7 @@ int main(int argc, char* argv[])
                         if ("wo" == reg.looped.access)
                         {
                             // TODO: implementation
+                            std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                         }
 
                         if ("rw" == reg.looped.access)
@@ -2480,6 +2484,7 @@ int main(int argc, char* argv[])
                                 else
                                 {
                                     // TODO: implementation (rw version is implemented)
+                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                                     std::println(p_file,
                                                  "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
                                                  peripherial_namespace,
@@ -2552,6 +2557,7 @@ int main(int argc, char* argv[])
                                 else
                                 {
                                     // TODO: implementation (rw version is implemented)
+                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                                     std::println(p_file,
                                                  "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
                                                  peripherial_namespace,
@@ -2740,7 +2746,16 @@ int main(int argc, char* argv[])
             {
                 if (true == reg.is_looped())
                 {
-                    // TODO: implementation
+                    for (const auto en : reg.looped.enums)
+                    {
+                        std::println(p_file,
+                                     "constexpr auto {0} = {1}::{2}::{3}::{4};",
+                                     en.name.macro,
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name,
+                                     en.name.default_);
+                    }
                 }
 
                 for (const auto& flag : reg.linear.read_access.flags)
