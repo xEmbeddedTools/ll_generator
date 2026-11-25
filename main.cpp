@@ -132,6 +132,10 @@ std::string_view get_storage_type(std::size_t width_a)
     return "";
 }
 
+/* TODO:
+ * inny niz domyslny Data powinien miec konstruktor kopiujacy z Data. Jesli rejestr ma enumy w linear, i maja taki sam access, to powinien byc konstruktor
+ * kopiujacy ktory takie pola przyjmuje
+ */
 std::string get_storage_type_declaration(std::string_view name_a, std::size_t width_a)
 {
     if (width_a <= 4u)
@@ -150,6 +154,9 @@ std::string get_storage_type_declaration(std::string_view name_a, std::size_t wi
             width_a -= 4u;
             i++;
         }
+
+        std::format_to(std::back_inserter(ret), "\n// XYZ\n");
+
         std::format_to(std::back_inserter(ret), "}};");
 
         return ret;
@@ -1216,9 +1223,25 @@ int main(int argc, char* argv[])
                     std::println(p_file, "struct {0}", reg.name);
                     std::println(p_file, "{{");
 
-                    if (reg.width > 4u)
+                    if (reg.width > 4u && true == reg.is_looped())
                     {
                         std::println(p_file, "{}", get_storage_type_declaration("Data", reg.width));
+                    }
+
+                    if (reg.width <= 4u)
+                    {
+                        if (false == reg.linear.read_access.is_empty() || (true == reg.is_looped() && "ro" == reg.looped.access))
+                        {
+                            std::println(p_file, "{}", get_storage_type_declaration("ReadAccessData", reg.width));
+                        }
+                        if (false == reg.linear.write_access.is_empty() || (true == reg.is_looped() && "wo" == reg.looped.access))
+                        {
+                            std::println(p_file, "{}", get_storage_type_declaration("WriteAccessData", reg.width));
+                        }
+                        if (false == reg.linear.read_write_access.is_empty() || (true == reg.is_looped() && "wo" == reg.looped.access))
+                        {
+                            std::println(p_file, "{}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
+                        }
                     }
 
                     // index register
@@ -1281,32 +1304,6 @@ int main(int argc, char* argv[])
                         std::println(p_file, "}}");
                     }
 
-                    if (false == reg.linear.read_access.is_empty() || (true == reg.is_looped() && "ro" == reg.looped.access))
-                    {
-                        std::println(p_file, "{}", get_storage_type_declaration("ReadAccessData", reg.width));
-                    }
-                    if (false == reg.linear.write_access.is_empty() || (true == reg.is_looped() && "wo" == reg.looped.access))
-                    {
-                        std::println(p_file, "{}", get_storage_type_declaration("WriteAccessData", reg.width));
-                    }
-                    if (false == reg.linear.read_write_access.is_empty() || (true == reg.is_looped() && "rw" == reg.looped.access))
-                    {
-                        std::println(p_file, "{}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
-                    }
-                    if (false == reg.linear.read_access.is_empty() || (true == reg.looped && "ro" == reg.looped.access))
-                    {
-                        std::println(p_file, "template<typename T> static constexpr bool is_read_access_field_v = false;");
-                    }
-                    if (false == reg.linear.write_access.is_empty() || (true == reg.looped && "wo" == reg.looped.access))
-                    {
-                        std::println(p_file, "template<typename T> static constexpr bool is_write_access_field_v = false;");
-                    }
-                    if (false == reg.linear.read_write_access.is_empty() || (true == reg.looped && "rw" == reg.looped.access))
-                    {
-                        std::println(p_file, "template<typename T> static constexpr bool is_read_write_access_field_v = false;");
-                    }
-
-                    // (1)
                     if (false == reg.linear.read_access.is_empty() || false == reg.linear.write_access.is_empty() ||
                         false == reg.linear.read_write_access.is_empty())
                     {
@@ -1495,6 +1492,108 @@ int main(int argc, char* argv[])
 
                         std::print(p_file, "\n");
                     }
+                    if (reg.width > 4u)
+                    {
+                        if (false == reg.linear.read_access.is_empty() || (true == reg.is_looped() && "ro" == reg.looped.access))
+                        {
+                            // TODO: implementation
+                        }
+                        if (false == reg.linear.write_access.is_empty() || (true == reg.is_looped() && "wo" == reg.looped.access))
+                        {
+                            // TODO: implementation
+                        }
+                        if (false == reg.linear.read_write_access.is_empty() || (true == reg.is_looped() && "rw" == reg.looped.access))
+                        {
+                            if (reg.width <= 4u)
+                            {
+                                std::println(p_file, "enum class ReadWriteAccessData : {};", get_storage_type(reg.width));
+                            }
+                            else
+                            {
+                                std::println(p_file, "struct ReadWriteAccessData");
+                                std::println(p_file, "{{");
+                                std::uint32_t w = reg.width;
+                                std::size_t i = 0;
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "std::uint32_t _{0};", i);
+                                    w -= 4u;
+                                    i++;
+                                }
+
+                                w = reg.width;
+                                i = 0u;
+
+                                std::println(p_file, "ReadWriteAccessData()");
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "{1}_{0}(0x0u)", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    w -= 4u;
+                                    i++;
+                                }
+                                std::println(p_file, "{{");
+                                std::println(p_file, "}}");
+
+                                w = reg.width;
+                                i = 0u;
+
+                                std::println(p_file, "ReadWriteAccessData(");
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "std::uint32_t _{0}_a{1}", i, w > 4u ? "," : "");
+                                    w -= 4u;
+                                    i++;
+                                }
+                                std::println(p_file, ")");
+                                w = reg.width;
+                                i = 0u;
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "{1}_{0}(_{0}_a)", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    w -= 4u;
+                                    i++;
+                                }
+                                std::println(p_file, "{{");
+                                std::println(p_file, "}}");
+
+                                std::println(p_file, "ReadWriteAccessData(const Data& data_a)");
+                                w = reg.width;
+                                i = 0u;
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "{1}_{0}(data_a._{0})", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    w -= 4u;
+                                    i++;
+                                }
+                                std::println(p_file, "{{");
+                                std::println(p_file, "}}");
+
+                                if (false == reg.linear.read_write_access.flags.empty() && 8u == reg.width)
+                                {
+                                    std::println(p_file, "ReadWriteAccessData(ReadWriteAccessFlag flag_a)");
+                                    std::println(p_file, ": _0(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu)");
+                                    std::println(p_file, ", _1((static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu)");
+                                    std::println(p_file, "{{");
+                                    std::println(p_file, "}}");
+                                }
+
+                                std::println(p_file, "}};");
+                            }
+                        }
+                    }
+
+                    if (false == reg.linear.read_access.is_empty() || (true == reg.looped && "ro" == reg.looped.access))
+                    {
+                        std::println(p_file, "template<typename T> static constexpr bool is_read_access_field_v = false;");
+                    }
+                    if (false == reg.linear.write_access.is_empty() || (true == reg.looped && "wo" == reg.looped.access))
+                    {
+                        std::println(p_file, "template<typename T> static constexpr bool is_write_access_field_v = false;");
+                    }
+                    if (false == reg.linear.read_write_access.is_empty() || (true == reg.looped && "rw" == reg.looped.access))
+                    {
+                        std::println(p_file, "template<typename T> static constexpr bool is_read_write_access_field_v = false;");
+                    }
 
                     if (false == reg.linear.write_access.is_empty())
                     {
@@ -1605,7 +1704,24 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "operator ReadWriteAccessData() const");
                         std::println(p_file, "{{");
-                        std::println(p_file, "return static_cast<ReadWriteAccessData>(this->data & read_write_mask);");
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file, "return static_cast<ReadWriteAccessData>(this->data & read_write_mask);");
+                        }
+                        else
+                        {
+                            std::print(p_file, "return ReadWriteAccessData(");
+                            std::uint32_t w = reg.width;
+                            std::size_t i = 0;
+                            while (0u != w)
+                            {
+                                std::println(p_file, "this->data._{0} & read_write_mask{1}", i, w > 4u ? "," : "");
+                                w -= 4u;
+                                i++;
+                            }
+
+                            std::println(p_file, ");");
+                        }
                         std::println(p_file, "}}");
                     }
 
@@ -2058,11 +2174,25 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
+                            std::println(p_file, "// ABCD");
                             std::println(
                                 p_file, "{0}::{1}::{2}::{3}Data ret;", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                            std::println(p_file,
+                                         "{0}::{1}::{2}::{3}Data l {{left_a}};",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_access(reg.looped.access));
+                            std::println(p_file,
+                                         "{0}::{1}::{2}::{3}Data r {{right_a}};",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_access(reg.looped.access));
+
                             for (std::size_t i = 0; i < reg.width / 4u; i++)
                             {
-                                std::println(p_file, "ret._{0} = left_a._{0} | right_a._{0};", i);
+                                std::println(p_file, "ret._{0} = l._{0} | r._{0};", i);
                             }
                             std::println(p_file, "return ret;");
                         }
@@ -2289,8 +2419,9 @@ int main(int argc, char* argv[])
 
                             for (std::size_t w = 0u; w < reg.width; w += 4u)
                             {
-                                std::println(p_file, "._{0} = 0x0u{1}", w / 4u, w < reg.width ? "," : "");
+                                std::print(p_file, "0x0u{0}", w + 4u < reg.width ? "," : "");
                             }
+                            std::print(p_file, "\n");
                             std::println(p_file, "}};");
                             std::println(p_file, " auto* p_arr = reinterpret_cast<std::uint32_t*>(&ret);");
                             std::println(p_file,
