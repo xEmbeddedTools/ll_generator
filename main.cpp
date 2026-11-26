@@ -1267,26 +1267,35 @@ int main(int argc, char* argv[])
 
                         std::println(p_file, "struct Indexed");
                         std::println(p_file, "{{");
-                        std::println(p_file, "Indexed operator = ({0}Looped data_a)", get_access(reg.looped.access));
+                        if ("wo" == reg.looped.access || "rw" == reg.looped.access)
+                        {
+                            std::println(p_file, "Indexed operator = ({0}Looped data_a)", get_access(reg.looped.access));
+                            std::println(p_file, "{{");
+                            std::println(p_file, "volatile auto* p_r = p_parent->get_ptr();");
+                            if (reg.width <= 4u)
+                            {
+                                // TODO: implementation
+                                std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                            }
+                            else
+                            {
+                                std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
+                                std::println(p_file, "const std::size_t shift = ((this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
+                                std::println(
+                                    p_file,
+                                    "bit::flag::set(&(p_arr[(this->index * {0}u) / {1}u]), 0x{2:X}u << shift, static_cast<std::uint32_t>(data_a) << shift);",
+                                    reg.looped.width,
+                                    32u - (32u % reg.looped.width),
+                                    get_bitmask(reg.looped.width));
+                            }
+                            std::println(p_file, "return *this;");
+                            std::println(p_file, "}}");
+                        }
+                        std::println(p_file, "operator {0}Looped()", get_access(reg.looped.access));
                         std::println(p_file, "{{");
-                        std::println(p_file, "volatile auto* p_r = p_parent->get_ptr();");
-                        if (reg.width <= 4u)
-                        {
-                            // TODO: implementation
-                            std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
-                        }
-                        else
-                        {
-                            std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
-                            std::println(p_file, "const std::size_t shift = ((this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
-                            std::println(
-                                p_file,
-                                "bit::flag::set(&(p_arr[(this->index * {0}u) / {1}u]), 0x{2:X}u << shift, static_cast<std::uint32_t>(data_a) << shift);",
-                                reg.looped.width,
-                                32u - (32u % reg.looped.width),
-                                get_bitmask(reg.looped.width));
-                        }
-                        std::println(p_file, "return *this;");
+                        // TODO: implementation
+                        std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                        std::println(p_file, "return {{}};");
                         std::println(p_file, "}}");
                         std::println(p_file, "private:");
                         std::println(p_file, "Indexed({0}* p_parent_a, std::size_t index_a)", reg.name);
@@ -1321,7 +1330,7 @@ int main(int argc, char* argv[])
                                                  "{0} = 0x1u << {1}u{2} // {3}",
                                                  field.name.default_,
                                                  field.offset,
-                                                 &field != &(reg.linear.read_write_access.flags.back()) ? "," : "",
+                                                 &field != &(reg.linear.read_access.flags.back()) ? "," : "",
                                                  field.description);
                                 }
                                 std::println(p_file, "}};");
@@ -1498,7 +1507,82 @@ int main(int argc, char* argv[])
                         if (false == reg.linear.read_access.is_empty() || (true == reg.is_looped() && "ro" == reg.looped.access))
                         {
                             // TODO: implementation
-                            std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                            // std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                            if (reg.width <= 4u)
+                            {
+                                std::println(p_file, "enum class ReadAccessData : {};", get_storage_type(reg.width));
+                            }
+                            else
+                            {
+                                std::println(p_file, "struct ReadAccessData");
+                                std::println(p_file, "{{");
+                                std::uint32_t w = reg.width;
+                                std::size_t i = 0;
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "std::uint32_t _{0};", i);
+                                    w -= 4u;
+                                    i++;
+                                }
+
+                                w = reg.width;
+                                i = 0u;
+
+                                std::println(p_file, "ReadAccessData()");
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "{1}_{0}(0x0u)", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    w -= 4u;
+                                    i++;
+                                }
+                                std::println(p_file, "{{");
+                                std::println(p_file, "}}");
+
+                                w = reg.width;
+                                i = 0u;
+
+                                std::println(p_file, "ReadAccessData(");
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "std::uint32_t _{0}_a{1}", i, w > 4u ? "," : "");
+                                    w -= 4u;
+                                    i++;
+                                }
+                                std::println(p_file, ")");
+                                w = reg.width;
+                                i = 0u;
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "{1}_{0}(_{0}_a)", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    w -= 4u;
+                                    i++;
+                                }
+                                std::println(p_file, "{{");
+                                std::println(p_file, "}}");
+
+                                std::println(p_file, "ReadAccessData(const Data& data_a)");
+                                w = reg.width;
+                                i = 0u;
+                                while (0u != w)
+                                {
+                                    std::println(p_file, "{1}_{0}(data_a._{0})", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    w -= 4u;
+                                    i++;
+                                }
+                                std::println(p_file, "{{");
+                                std::println(p_file, "}}");
+
+                                if (false == reg.linear.read_access.flags.empty() && 8u == reg.width)
+                                {
+                                    std::println(p_file, "ReadAccessData(ReadAccessFlag flag_a)");
+                                    std::println(p_file, ": _0(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu)");
+                                    std::println(p_file, ", _1((static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu)");
+                                    std::println(p_file, "{{");
+                                    std::println(p_file, "}}");
+                                }
+
+                                std::println(p_file, "}};");
+                            }
                         }
                         if (false == reg.linear.write_access.is_empty() || (true == reg.is_looped() && "wo" == reg.looped.access))
                         {
@@ -1693,7 +1777,24 @@ int main(int argc, char* argv[])
                     {
                         std::println(p_file, "operator ReadAccessData() const");
                         std::println(p_file, "{{");
-                        std::println(p_file, "return static_cast<ReadAccessData>(this->data & read_mask);");
+                        if (reg.width <= 4u)
+                        {
+                            std::println(p_file, "return static_cast<ReadAccessData>(this->data & read_mask);");
+                        }
+                        else
+                        {
+                            std::print(p_file, "return ReadAccessData(");
+                            std::uint32_t w = reg.width;
+                            std::size_t i = 0;
+                            while (0u != w)
+                            {
+                                std::println(p_file, "this->data._{0} & read_mask{1}", i, w > 4u ? "," : "");
+                                w -= 4u;
+                                i++;
+                            }
+
+                            std::println(p_file, ");");
+                        }
                         std::println(p_file, "}}");
                     }
                     if (false == reg.linear.write_access.is_empty()) // TODO: add support for >64 bit registers and looped registers
@@ -1703,7 +1804,7 @@ int main(int argc, char* argv[])
                         std::println(p_file, "return static_cast<WriteAccessData>(this->data & write_mask);");
                         std::println(p_file, "}}");
                     }
-                    if (false == reg.linear.read_write_access.is_empty()) // TODO: add support for >64 bit registers and looped registers
+                    if (false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file, "operator ReadWriteAccessData() const");
                         std::println(p_file, "{{");
@@ -1827,7 +1928,7 @@ int main(int argc, char* argv[])
                 {
                     std::println(p_file, "template<> constexpr bool {0}::{1}::is_read_access_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
 
-                    if (true == reg.is_looped())
+                    if (true == reg.is_looped() && "ro" == reg.looped.access)
                     {
                         std::println(p_file,
                                      "template<> constexpr bool {0}::{1}::is_read_access_field_v<{0}::{1}::ReadAccessLooped> = true;",
@@ -1870,7 +1971,7 @@ int main(int argc, char* argv[])
                 {
                     std::println(p_file, "template<> constexpr bool {0}::{1}::is_write_access_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
 
-                    if (true == reg.is_looped())
+                    if (true == reg.is_looped() && "wo" == reg.looped.access)
                     {
                         std::println(p_file,
                                      "template<> constexpr bool {0}::{1}::is_write_access_field_v<{0}::{1}::WriteAccessLooped> = true;",
@@ -1908,7 +2009,7 @@ int main(int argc, char* argv[])
                 {
                     std::println(p_file, "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
 
-                    if (true == reg.is_looped())
+                    if (true == reg.is_looped() && "rw" == reg.looped.access)
                     {
                         std::println(p_file,
                                      "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}::ReadWriteAccessLooped> = true;",
@@ -2048,8 +2149,14 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(
-                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                            std::println(p_file, "const {0}::{1}::{2}::ReadAccessData l {{left_a}};", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file, "const {0}::{1}::{2}::ReadAccessData r {{right_a}};", peripherial_namespace, peripheral.name, reg.name);
+                            std::print(p_file, "return {0}::{1}::{2}::ReadAccessData {{", peripherial_namespace, peripheral.name, reg.name);
+                            for (std::size_t i = 0u; i < reg.width / 4u; i++)
+                            {
+                                std::println(p_file, "l._{0} | r._{0} {1}", i, i + 1u < reg.width / 4u ? "," : "");
+                            }
+                            std::println(p_file, "}};");
                         }
                         std::println(p_file, "}}");
 
@@ -2072,8 +2179,14 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(
-                                p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                            std::println(p_file, "const {0}::{1}::{2}::ReadAccessData l {{left_a}};", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file, "const {0}::{1}::{2}::ReadAccessData r {{right_a}};", peripherial_namespace, peripheral.name, reg.name);
+                            std::print(p_file, "return {0}::{1}::{2}::ReadAccessData {{", peripherial_namespace, peripheral.name, reg.name);
+                            for (std::size_t i = 0u; i < reg.width / 4u; i++)
+                            {
+                                std::println(p_file, "l._{0} & r._{0} {1}", i, i + 1u < reg.width / 4u ? "," : "");
+                            }
+                            std::println(p_file, "}};");
                         }
 
                         std::println(p_file, "}}");
@@ -2098,6 +2211,13 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
+                            std::println(p_file, "const {0}::{1}::{2}::ReadAccessData l {{left_a}};", peripherial_namespace, peripheral.name, reg.name);
+                            std::println(p_file, "const {0}::{1}::{2}::ReadAccessData r {{right_a}};", peripherial_namespace, peripheral.name, reg.name);
+                            std::print(p_file, "return ");
+                            for (std::size_t i = 0u; i < reg.width / 4u; i++)
+                            {
+                                std::println(p_file, "l._{0} == r._{0} {1}", i, i + 1u < reg.width / 4u ? "&&" : ";");
+                            }
                         }
                         std::println(p_file, "}}");
                     }
@@ -2123,6 +2243,7 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
+                            // TODO: implementation
                             std::println(
                                 p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
                         }
@@ -2148,6 +2269,7 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
+                            // TODO: implementation
                             std::println(
                                 p_file, "return {0}::{1}::{2}::{3}Data{{}};", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
                         }
@@ -2177,27 +2299,26 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(p_file, "// ABCD");
-                            std::println(
-                                p_file, "{0}::{1}::{2}::{3}Data ret;", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
                             std::println(p_file,
-                                         "{0}::{1}::{2}::{3}Data l {{left_a}};",
+                                         "const {0}::{1}::{2}::{3}Data l {{left_a}};",
                                          peripherial_namespace,
                                          peripheral.name,
                                          reg.name,
                                          get_access(reg.looped.access));
                             std::println(p_file,
-                                         "{0}::{1}::{2}::{3}Data r {{right_a}};",
+                                         "const {0}::{1}::{2}::{3}Data r {{right_a}};",
                                          peripherial_namespace,
                                          peripheral.name,
                                          reg.name,
                                          get_access(reg.looped.access));
+                            std::print(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
 
                             for (std::size_t i = 0; i < reg.width / 4u; i++)
                             {
-                                std::println(p_file, "ret._{0} = l._{0} | r._{0};", i);
+                                std::print(p_file, "l._{0} | r._{0}{1}", i, i + 1u < reg.width / 4u ? "," : "");
                             }
-                            std::println(p_file, "return ret;");
+                            std::println(p_file, "}};");
                         }
                         std::println(p_file, "}}");
 
@@ -2222,13 +2343,26 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(
-                                p_file, "{0}::{1}::{2}::{3}Data ret;", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                            std::println(p_file,
+                                         "const {0}::{1}::{2}::{3}Data l {{left_a}};",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_access(reg.looped.access));
+                            std::println(p_file,
+                                         "const {0}::{1}::{2}::{3}Data r {{right_a}};",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_access(reg.looped.access));
+                            std::print(
+                                p_file, "return {0}::{1}::{2}::{3}Data{{", peripherial_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+
                             for (std::size_t i = 0; i < reg.width / 4u; i++)
                             {
-                                std::println(p_file, "ret._{0} = left_a._{0} & right_a._{0};", i);
+                                std::print(p_file, "l._{0} & r._{0}{1}", i, i + 1u < reg.width / 4u ? "," : "");
                             }
-                            std::println(p_file, "return ret;");
+                            std::println(p_file, "}};");
                         }
                         std::println(p_file, "}}");
 
@@ -2254,10 +2388,23 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
+                            std::println(p_file,
+                                         "const {0}::{1}::{2}::{3}Data l {{left_a}};",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_access(reg.looped.access));
+                            std::println(p_file,
+                                         "const {0}::{1}::{2}::{3}Data r {{right_a}};",
+                                         peripherial_namespace,
+                                         peripheral.name,
+                                         reg.name,
+                                         get_access(reg.looped.access));
+
                             std::print(p_file, "return ");
                             for (std::size_t i = 0u; i < reg.width / 4u; i++)
                             {
-                                std::println(p_file, "left_a._{0} == right_a._{0} {1}", i, i + 1u < reg.width / 4u ? "&&" : ";");
+                                std::println(p_file, "l._{0} == r._{0} {1}", i, i + 1u < reg.width / 4u ? "&&" : ";");
                             }
                         }
                         std::println(p_file, "}}");
