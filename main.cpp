@@ -1293,9 +1293,15 @@ int main(int argc, char* argv[])
                         }
                         std::println(p_file, "operator {0}Looped()", get_access(reg.looped.access));
                         std::println(p_file, "{{");
-                        // TODO: implementation
-                        std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
-                        std::println(p_file, "return {{}};");
+                        std::println(p_file, "volatile auto* p_r = p_parent->get_ptr();");
+                        std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
+                        std::println(p_file, "const std::size_t shift = ((this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
+                        std::println(p_file,
+                                     "return static_cast<{0}Looped>((p_arr[(this->index * {1}u) / {2}u] >> shift) & 0x{3:X}u);",
+                                     get_access(reg.looped.access),
+                                     reg.looped.width,
+                                     32u - (32u % reg.looped.width),
+                                     get_bitmask(reg.looped.width));
                         std::println(p_file, "}}");
                         std::println(p_file, "private:");
                         std::println(p_file, "Indexed({0}* p_parent_a, std::size_t index_a)", reg.name);
@@ -2131,6 +2137,17 @@ int main(int argc, char* argv[])
                         (false == peripheral.is_indexed() && true == reg.is_looped() && "ro" == reg.looped.access))
                     {
                         std::println(p_file,
+                                     "template<{0}::{1}_{2}_ReadAccess L> constexpr inline auto operator~(L left_a)",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                        std::println(p_file, "{{");
+                        std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                        std::println(p_file, "using ReadAccessData = {0}::{1}::{2}::ReadAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                        std::println(p_file, "return ReadAccessData{{}};");
+                        std::println(p_file, "}}");
+
+                        std::println(p_file,
                                      "template<{0}::{1}_{2}_ReadAccess L, {0}::{1}_{2}_ReadAccess R> constexpr inline auto operator | (L left_a, R right_a)",
                                      peripherial_namespace,
                                      peripheral.name,
@@ -2225,6 +2242,17 @@ int main(int argc, char* argv[])
                         (false == peripheral.is_indexed() && true == reg.is_looped() && "wo" == reg.looped.access))
                     {
                         std::println(p_file,
+                                     "template<{0}::{1}_{2}_WriteAccess L> constexpr inline auto operator~(L left_a)",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                        std::println(p_file, "{{");
+                        std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                        std::println(p_file, "using WriteAccessData = {0}::{1}::{2}::WriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                        std::println(p_file, "return WriteAccessData{{}};");
+                        std::println(p_file, "}}");
+
+                        std::println(p_file,
                                      "template<{0}::{1}_{2}_WriteAccess L, {0}::{1}_{2}_WriteAccess R> constexpr inline auto operator | (L left_a, R right_a)",
                                      peripherial_namespace,
                                      peripheral.name,
@@ -2278,6 +2306,18 @@ int main(int argc, char* argv[])
                     if (false == reg.linear.read_write_access.is_empty() ||
                         (false == peripheral.is_indexed() && true == reg.is_looped() && "rw" == reg.looped.access))
                     {
+                        std::println(p_file,
+                                     "template<{0}::{1}_{2}_ReadWriteAccess L> constexpr inline auto operator~(L left_a)",
+                                     peripherial_namespace,
+                                     peripheral.name,
+                                     reg.name);
+                        std::println(p_file, "{{");
+                        std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                        std::println(
+                            p_file, "using ReadWriteAccessData = {0}::{1}::{2}::ReadWriteAccessData;", peripherial_namespace, peripheral.name, reg.name);
+                        std::println(p_file, "return ReadWriteAccessData{{}};");
+                        std::println(p_file, "}}");
+
                         std::println(
                             p_file,
                             "template<{0}::{1}_{2}_ReadWriteAccess L, {0}::{1}_{2}_ReadWriteAccess R> constexpr inline auto operator | (L left_a, R right_a)",
@@ -2598,6 +2638,24 @@ int main(int argc, char* argv[])
                             if ("ro" == reg.looped.access)
                             {
                                 std::println(p_file,
+                                             "constexpr inline auto operator~({0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data left_a)",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             get_access(reg.looped.access),
+                                             instance.name.default_);
+                                std::println(p_file, "{{");
+                                std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                std::println(p_file,
+                                             "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             get_access(reg.looped.access),
+                                             instance.name.default_);
+                                std::println(p_file, "}}");
+
+                                std::println(p_file,
                                              "{0} inline auto operator << ({1}::{2}::{3} left_a, {1}::{2}::{4} right_a)",
                                              true == reg.linear.is_empty() ? "constexpr" : "",
                                              peripherial_namespace,
@@ -2671,6 +2729,24 @@ int main(int argc, char* argv[])
                             if ("wo" == reg.looped.access)
                             {
                                 std::println(p_file,
+                                             "constexpr inline auto operator~({0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data left_a)",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             get_access(reg.looped.access),
+                                             instance.name.default_);
+                                std::println(p_file, "{{");
+                                std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                std::println(p_file,
+                                             "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             get_access(reg.looped.access),
+                                             instance.name.default_);
+                                std::println(p_file, "}}");
+
+                                std::println(p_file,
                                              "{0} inline auto operator << ({1}::{2}::{3} left_a, {1}::{2}::{4} right_a)",
                                              true == reg.linear.is_empty() ? "constexpr" : "",
                                              peripherial_namespace,
@@ -2718,6 +2794,24 @@ int main(int argc, char* argv[])
                             }
                             if ("rw" == reg.looped.access)
                             {
+                                std::println(p_file,
+                                             "constexpr inline auto operator~({0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data left_a)",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             get_access(reg.looped.access),
+                                             instance.name.default_);
+                                std::println(p_file, "{{");
+                                std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                std::println(p_file,
+                                             "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             get_access(reg.looped.access),
+                                             instance.name.default_);
+                                std::println(p_file, "}}");
+
                                 std::println(p_file,
                                              "{0} inline auto operator << ({1}::{2}::{3} left_a, {1}::{2}::{4} right_a)",
                                              true == reg.linear.is_empty() ? "constexpr" : "",
