@@ -2380,8 +2380,8 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(p_file,"const ReadWriteAccessData l {{left_a}};");
-                            std::println(p_file,"const ReadWriteAccessData r {{right_a}};");
+                            std::println(p_file, "const ReadWriteAccessData l {{left_a}};");
+                            std::println(p_file, "const ReadWriteAccessData r {{right_a}};");
                             std::print(p_file, "return ReadWriteAccessData{{");
 
                             for (std::size_t i = 0; i < reg.width / 4u; i++)
@@ -2447,8 +2447,8 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(p_file,"const ReadWriteAccessData l {{left_a}};");
-                            std::println(p_file,"const ReadWriteAccessData r {{right_a}};");
+                            std::println(p_file, "const ReadWriteAccessData l {{left_a}};");
+                            std::println(p_file, "const ReadWriteAccessData r {{right_a}};");
 
                             std::print(p_file, "return ");
                             for (std::size_t i = 0u; i < reg.width / 4u; i++)
@@ -2654,15 +2654,22 @@ int main(int argc, char* argv[])
                                              get_access(reg.looped.access),
                                              instance.name.default_);
                                 std::println(p_file, "{{");
-                                std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                                 std::println(p_file,
-                                             "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
-                                             peripherial_namespace,
-                                             peripheral.name,
-                                             reg.name,
-                                             get_access(reg.looped.access),
-                                             instance.name.default_);
-                                std::println(p_file, "}}");
+                                    "using ReadAccessData = {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data;",
+                                    peripherial_namespace,
+                                    peripheral.name,
+                                    reg.name,
+                                    get_access(reg.looped.access),
+                                    instance.name.default_);
+                                if (reg.width <= 4u)
+                                {
+                                    std::println(p_file, "return static_cast<ReadAccessData>(~static_cast<std::underlying_type_t<ReadAccessData>>(left_a));");
+                                }
+                                else
+                                {
+                                    std::println(p_file, "ReadAccessData r{{left_a}};");
+                                    std::println(p_file, "return ReadAccessData{{~r._0, ~r._1}};");
+                                }                                std::println(p_file, "}}");
 
                                 std::println(p_file,
                                              "{0} inline auto operator << ({1}::{2}::{3} left_a, {1}::{2}::{4} right_a)",
@@ -2745,14 +2752,22 @@ int main(int argc, char* argv[])
                                              get_access(reg.looped.access),
                                              instance.name.default_);
                                 std::println(p_file, "{{");
-                                std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                                 std::println(p_file,
-                                             "return {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data{{}};",
+                                             "using WriteAccessData = {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data;",
                                              peripherial_namespace,
                                              peripheral.name,
                                              reg.name,
                                              get_access(reg.looped.access),
                                              instance.name.default_);
+                                if (reg.width <= 4u)
+                                {
+                                    std::println(p_file, "return static_cast<WriteAccessData>(~static_cast<std::underlying_type_t<WriteAccessData>>(left_a));");
+                                }
+                                else
+                                {
+                                    std::println(p_file, "WriteAccessData r{{left_a}};");
+                                    std::println(p_file, "return WriteAccessData{{~r._0, ~r._1}};");
+                                }
                                 std::println(p_file, "}}");
 
                                 std::println(p_file,
@@ -2825,7 +2840,6 @@ int main(int argc, char* argv[])
                                 }
                                 else
                                 {
-                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                                     std::println(p_file, "ReadWriteAccessData r{{left_a}};");
                                     std::println(p_file, "return ReadWriteAccessData{{~r._0, ~r._1}};");
                                 }
