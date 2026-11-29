@@ -1602,8 +1602,8 @@ int main(int argc, char* argv[])
                                 if (false == reg.linear.read_access.flags.empty() && 8u == reg.width)
                                 {
                                     std::println(p_file, "ReadAccessData(ReadAccessFlag flag_a)");
-                                    std::println(p_file, ": _0(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu)");
-                                    std::println(p_file, ", _1((static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu)");
+                                    std::println(p_file, ": _0(static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu))");
+                                    std::println(p_file, ", _1((static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu))");
                                     std::println(p_file, "{{");
                                     std::println(p_file, "}}");
                                 }
@@ -1685,8 +1685,8 @@ int main(int argc, char* argv[])
                                 if (false == reg.linear.read_write_access.flags.empty() && 8u == reg.width)
                                 {
                                     std::println(p_file, "ReadWriteAccessData(ReadWriteAccessFlag flag_a)");
-                                    std::println(p_file, ": _0(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu)");
-                                    std::println(p_file, ", _1((static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu)");
+                                    std::println(p_file, ": _0(static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu))");
+                                    std::println(p_file, ", _1((static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu))");
                                     std::println(p_file, "{{");
                                     std::println(p_file, "}}");
                                 }
@@ -1757,6 +1757,11 @@ int main(int argc, char* argv[])
                             if (reg.width <= 4u)
                             {
                                 std::println(p_file, "this->data = static_cast<{0}>(flag_a);", get_storage_type(reg.width));
+                            }
+                            else
+                            {
+                                std::println(p_file, "this->data._0 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu);");
+                                std::println(p_file, "this->data._1 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu;");
                             }
                             std::println(p_file, "return *this;");
                             std::println(p_file, "}}");
@@ -2655,12 +2660,12 @@ int main(int argc, char* argv[])
                                              instance.name.default_);
                                 std::println(p_file, "{{");
                                 std::println(p_file,
-                                    "using ReadAccessData = {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data;",
-                                    peripherial_namespace,
-                                    peripheral.name,
-                                    reg.name,
-                                    get_access(reg.looped.access),
-                                    instance.name.default_);
+                                             "using ReadAccessData = {0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data;",
+                                             peripherial_namespace,
+                                             peripheral.name,
+                                             reg.name,
+                                             get_access(reg.looped.access),
+                                             instance.name.default_);
                                 if (reg.width <= 4u)
                                 {
                                     std::println(p_file, "return static_cast<ReadAccessData>(~static_cast<std::underlying_type_t<ReadAccessData>>(left_a));");
@@ -2669,7 +2674,8 @@ int main(int argc, char* argv[])
                                 {
                                     std::println(p_file, "ReadAccessData r{{left_a}};");
                                     std::println(p_file, "return ReadAccessData{{~r._0, ~r._1}};");
-                                }                                std::println(p_file, "}}");
+                                }
+                                std::println(p_file, "}}");
 
                                 std::println(p_file,
                                              "{0} inline auto operator << ({1}::{2}::{3} left_a, {1}::{2}::{4} right_a)",
