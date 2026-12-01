@@ -24,7 +24,6 @@
 #include <xjson/Document.hpp>
 
 // this
-#include <HPPPeripheral.hpp>
 #include <UniversalDeviceDescriptor.hpp>
 #include <VariantWriter.hpp>
 #include <common/Version.hpp>
@@ -77,17 +76,17 @@ std::string to_upper(std::string_view data_a)
     std::transform(data_a.begin(), data_a.end(), result.begin(), [](unsigned char c) { return std::toupper(c); });
     return result;
 }
-std::string get_access(std::string_view access_a)
+std::string get_access(UniversalDeviceDescriptor::Access access_a)
 {
-    if ("ro" == access_a)
+    if (UniversalDeviceDescriptor::Access::read == access_a)
     {
         return "ReadAccess";
     }
-    if ("wo" == access_a)
+    if (UniversalDeviceDescriptor::Access::write == access_a)
     {
         return "WriteAccess";
     }
-    if ("rw" == access_a)
+    if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == access_a)
     {
         return "ReadWriteAccess";
     }
@@ -560,7 +559,7 @@ int main(int argc, char* argv[])
                         field.enums.emplace_back(en);
                     }
 
-                    if ("ro" == field.access)
+                    if (UniversalDeviceDescriptor::Access::read == field.access)
                     {
                         if (true == field.enums.empty() && 1u == field.width)
                         {
@@ -578,7 +577,7 @@ int main(int argc, char* argv[])
                             reg.read_mask = reg.read_mask | (get_bitmask(field.width) << field.offset);
                         }
                     }
-                    if ("wo" == field.access)
+                    if (UniversalDeviceDescriptor::Access::write == field.access)
                     {
                         if (true == field.enums.empty() && 1u == field.width)
                         {
@@ -596,7 +595,7 @@ int main(int argc, char* argv[])
                             reg.write_mask = reg.write_mask | (get_bitmask(field.width) << field.offset);
                         }
                     }
-                    if ("rw" == field.access)
+                    if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == field.access)
                     {
                         if (true == field.enums.empty() && 1u == field.width)
                         {
@@ -641,15 +640,15 @@ int main(int argc, char* argv[])
 
                     reg.looped = looped_register;
 
-                    if ("ro" == looped_register.access)
+                    if (UniversalDeviceDescriptor::Access::read == looped_register.access)
                     {
                         reg.read_mask = mask;
                     }
-                    if ("wo" == looped_register.access)
+                    if (UniversalDeviceDescriptor::Access::write == looped_register.access)
                     {
                         reg.write_mask = mask;
                     }
-                    if ("rw" == looped_register.access)
+                    if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == looped_register.access)
                     {
                         reg.read_write_mask = mask;
                     }
@@ -984,7 +983,8 @@ int main(int argc, char* argv[])
                 {
                     std::println(p_file, "[[no_unique_address]] struct {0}", reg.name);
                     std::println(p_file, "{{");
-                    if ("rw" == reg.looped.access || "wo" == reg.looped.access)
+                    if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access ||
+                        UniversalDeviceDescriptor::Access::write == reg.looped.access)
                     {
                         std::println(p_file, "auto& operator = ({0}::{1} enum_a)", peripheral.name, reg.name);
                         std::println(p_file, "{{");
@@ -1016,7 +1016,8 @@ int main(int argc, char* argv[])
                         std::println(p_file, "}}");
                     }
 
-                    if ("rw" == reg.looped.access || "ro" == reg.looped.access)
+                    if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access ||
+                        UniversalDeviceDescriptor::Access::read == reg.looped.access)
                     {
                         std::println(p_file, "operator {0}::{1}() const", peripheral.name, reg.name);
                         std::println(p_file, "{{");
@@ -1093,24 +1094,25 @@ int main(int argc, char* argv[])
                         std::println(p_file, "}};");
                     }
 
-                    if ("wo" == reg.looped.access || false == reg.linear.write_access.is_empty())
+                    if (UniversalDeviceDescriptor::Access::write == reg.looped.access || false == reg.linear.write_access.is_empty())
                     {
                         std::println(p_file, "{}", get_storage_type_declaration("WriteAccessData", reg.width));
                     }
-                    if ("ro" == reg.looped.access || false == reg.linear.read_access.is_empty())
+                    if (UniversalDeviceDescriptor::Access::read == reg.looped.access || false == reg.linear.read_access.is_empty())
                     {
                         std::println(p_file, "{}", get_storage_type_declaration("ReadAccessData", reg.width));
                     }
-                    if ("rw" == reg.looped.access || false == reg.linear.read_write_access.is_empty())
+                    if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access ||
+                        false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file, "{}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
                     }
 
                     std::print(p_file, "\n");
 
-                    if ("wo" == reg.looped.access || false == reg.linear.write_access.is_empty())
+                    if (UniversalDeviceDescriptor::Access::write == reg.looped.access || false == reg.linear.write_access.is_empty())
                     {
-                        if ("wo" == reg.looped.access)
+                        if (UniversalDeviceDescriptor::Access::write == reg.looped.access)
                         {
                             std::println(p_file, "{0}& operator = (WriteAccessData data_a)", reg.name);
                             std::println(p_file, "{{");
@@ -1128,7 +1130,8 @@ int main(int argc, char* argv[])
                             std::println(p_file, "}}");
                         }
                     }
-                    if ("rw" == reg.looped.access || false == reg.linear.read_write_access.is_empty())
+                    if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access ||
+                        false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file, "{0}& operator = (ReadWriteAccessData data_a)", reg.name);
                         std::println(p_file, "{{");
@@ -1156,7 +1159,7 @@ int main(int argc, char* argv[])
                         }
                     }
 
-                    if ("ro" == reg.looped.access || false == reg.linear.read_access.is_empty())
+                    if (UniversalDeviceDescriptor::Access::read == reg.looped.access || false == reg.linear.read_access.is_empty())
                     {
                         std::println(p_file, "operator ReadAccessData() const");
                         std::println(p_file, "{{");
@@ -1171,7 +1174,7 @@ int main(int argc, char* argv[])
                         }
                         std::println(p_file, "}}");
                     }
-                    if ("wo" == reg.looped.access || false == reg.linear.write_access.is_empty())
+                    if (UniversalDeviceDescriptor::Access::write == reg.looped.access || false == reg.linear.write_access.is_empty())
                     {
                         std::println(p_file, "operator WriteAccessData() const");
                         std::println(p_file, "{{");
@@ -1186,7 +1189,8 @@ int main(int argc, char* argv[])
                         }
                         std::println(p_file, "}}");
                     }
-                    if ("rw" == reg.looped.access || false == reg.linear.read_write_access.is_empty())
+                    if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access ||
+                        false == reg.linear.read_write_access.is_empty())
                     {
                         std::println(p_file, "operator ReadWriteAccessData() const");
                         std::println(p_file, "{{");
@@ -1259,15 +1263,19 @@ int main(int argc, char* argv[])
 
                     if (reg.width <= 4u)
                     {
-                        if (false == reg.linear.read_access.is_empty() || (true == reg.is_looped() && "ro" == reg.looped.access))
+                        if (false == reg.linear.read_access.is_empty() ||
+                            (true == reg.is_looped() && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                         {
                             std::println(p_file, "{}", get_storage_type_declaration("ReadAccessData", reg.width));
                         }
-                        if (false == reg.linear.write_access.is_empty() || (true == reg.is_looped() && "wo" == reg.looped.access))
+                        if (false == reg.linear.write_access.is_empty() ||
+                            (true == reg.is_looped() && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                         {
                             std::println(p_file, "{}", get_storage_type_declaration("WriteAccessData", reg.width));
                         }
-                        if (false == reg.linear.read_write_access.is_empty() || (true == reg.is_looped() && "rw" == reg.looped.access))
+                        if (false == reg.linear.read_write_access.is_empty() ||
+                            (true == reg.is_looped() &&
+                             (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                         {
                             std::println(p_file, "{}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
                         }
@@ -1296,7 +1304,8 @@ int main(int argc, char* argv[])
 
                         std::println(p_file, "struct Indexed");
                         std::println(p_file, "{{");
-                        if ("wo" == reg.looped.access || "rw" == reg.looped.access)
+                        if (UniversalDeviceDescriptor::Access::write == reg.looped.access ||
+                            (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access)
                         {
                             std::println(p_file, "Indexed operator = ({0}Looped data_a)", get_access(reg.looped.access));
                             std::println(p_file, "{{");
@@ -1518,7 +1527,8 @@ int main(int argc, char* argv[])
                     }
                     if (reg.width > 4u)
                     {
-                        if (false == reg.linear.read_access.is_empty() || (true == reg.is_looped() && "ro" == reg.looped.access))
+                        if (false == reg.linear.read_access.is_empty() ||
+                            (true == reg.is_looped() && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                         {
                             if (reg.width <= 4u)
                             {
@@ -1596,12 +1606,15 @@ int main(int argc, char* argv[])
                                 std::println(p_file, "}};");
                             }
                         }
-                        if (false == reg.linear.write_access.is_empty() || (true == reg.is_looped() && "wo" == reg.looped.access))
+                        if (false == reg.linear.write_access.is_empty() ||
+                            (true == reg.is_looped() && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                         {
                             // TODO: implementation
                             std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                         }
-                        if (false == reg.linear.read_write_access.is_empty() || (true == reg.is_looped() && "rw" == reg.looped.access))
+                        if (false == reg.linear.read_write_access.is_empty() ||
+                            (true == reg.is_looped() &&
+                             (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                         {
                             if (reg.width <= 4u)
                             {
@@ -1711,15 +1724,16 @@ int main(int argc, char* argv[])
                         }
                     }
 
-                    if (false == reg.linear.read_access.is_empty() || (true == reg.looped && "ro" == reg.looped.access))
+                    if (false == reg.linear.read_access.is_empty() || (true == reg.looped && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                     {
                         std::println(p_file, "template<typename T> static constexpr bool is_read_access_field_v = false;");
                     }
-                    if (false == reg.linear.write_access.is_empty() || (true == reg.looped && "wo" == reg.looped.access))
+                    if (false == reg.linear.write_access.is_empty() || (true == reg.looped && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                     {
                         std::println(p_file, "template<typename T> static constexpr bool is_write_access_field_v = false;");
                     }
-                    if (false == reg.linear.read_write_access.is_empty() || (true == reg.looped && "rw" == reg.looped.access))
+                    if (false == reg.linear.read_write_access.is_empty() ||
+                        (true == reg.looped && (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                     {
                         std::println(p_file, "template<typename T> static constexpr bool is_read_write_access_field_v = false;");
                     }
@@ -1765,7 +1779,8 @@ int main(int argc, char* argv[])
                         std::println(p_file, "}}");
                     }
                     if (false == reg.linear.read_write_access.is_empty() ||
-                        (false == peripheral.is_indexed() && true == reg.is_looped() && "rw" == reg.looped.access))
+                        (false == peripheral.is_indexed() && true == reg.is_looped() &&
+                         (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                     {
                         if (false == reg.linear.read_write_access.flags.empty())
                         {
@@ -1976,11 +1991,12 @@ int main(int argc, char* argv[])
         {
             for (const auto& reg : peripheral.registers)
             {
-                if (false == peripheral.is_indexed() && (false == reg.linear.read_access.is_empty() || (true == reg.looped && "ro" == reg.looped.access)))
+                if (false == peripheral.is_indexed() &&
+                    (false == reg.linear.read_access.is_empty() || (true == reg.looped && UniversalDeviceDescriptor::Access::read == reg.looped.access)))
                 {
                     std::println(p_file, "template<> constexpr bool {0}::{1}::is_read_access_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
 
-                    if (true == reg.is_looped() && "ro" == reg.looped.access)
+                    if (true == reg.is_looped() && UniversalDeviceDescriptor::Access::read == reg.looped.access)
                     {
                         std::println(p_file,
                                      "template<> constexpr bool {0}::{1}::is_read_access_field_v<{0}::{1}::ReadAccessLooped> = true;",
@@ -2019,11 +2035,12 @@ int main(int argc, char* argv[])
                         }
                     }
                 }
-                if (false == peripheral.is_indexed() && (false == reg.linear.write_access.is_empty() || (true == reg.looped && "wo" == reg.looped.access)))
+                if (false == peripheral.is_indexed() &&
+                    (false == reg.linear.write_access.is_empty() || (true == reg.looped && UniversalDeviceDescriptor::Access::write == reg.looped.access)))
                 {
                     std::println(p_file, "template<> constexpr bool {0}::{1}::is_write_access_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
 
-                    if (true == reg.is_looped() && "wo" == reg.looped.access)
+                    if (true == reg.is_looped() && UniversalDeviceDescriptor::Access::write == reg.looped.access)
                     {
                         std::println(p_file,
                                      "template<> constexpr bool {0}::{1}::is_write_access_field_v<{0}::{1}::WriteAccessLooped> = true;",
@@ -2057,11 +2074,13 @@ int main(int argc, char* argv[])
                         }
                     }
                 }
-                if (false == peripheral.is_indexed() && (false == reg.linear.read_write_access.is_empty() || (true == reg.looped && "rw" == reg.looped.access)))
+                if (false == peripheral.is_indexed() &&
+                    (false == reg.linear.read_write_access.is_empty() ||
+                     (true == reg.looped && (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access)))
                 {
                     std::println(p_file, "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}> = true;", peripheral.name, reg.name);
 
-                    if (true == reg.is_looped() && "rw" == reg.looped.access)
+                    if (true == reg.is_looped() && (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access)
                     {
                         std::println(p_file,
                                      "template<> constexpr bool {0}::{1}::is_read_write_access_field_v<{0}::{1}::ReadWriteAccessLooped> = true;",
@@ -2105,17 +2124,21 @@ int main(int argc, char* argv[])
                     }
                 }
 
-                if (false == reg.linear.read_access.is_empty() || (false == peripheral.is_indexed() && true == reg.looped && "ro" == reg.looped.access))
+                if (false == reg.linear.read_access.is_empty() ||
+                    (false == peripheral.is_indexed() && true == reg.looped && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                 {
                     std::println(
                         p_file, "template<typename Field> concept {0}_{1}_ReadAccess = {0}::{1}::is_read_access_field_v<Field>;", peripheral.name, reg.name);
                 }
-                if (false == reg.linear.write_access.is_empty() || (false == peripheral.is_indexed() && true == reg.looped && "wo" == reg.looped.access))
+                if (false == reg.linear.write_access.is_empty() ||
+                    (false == peripheral.is_indexed() && true == reg.looped && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                 {
                     std::println(
                         p_file, "template<typename Field> concept {0}_{1}_WriteAccess = {0}::{1}::is_write_access_field_v<Field>;", peripheral.name, reg.name);
                 }
-                if (false == reg.linear.read_write_access.is_empty() || (false == peripheral.is_indexed() && true == reg.looped && "rw" == reg.looped.access))
+                if (false == reg.linear.read_write_access.is_empty() ||
+                    (false == peripheral.is_indexed() && true == reg.looped &&
+                     (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                 {
                     std::println(p_file,
                                  "template<typename Field> concept {0}_{1}_ReadWriteAccess = {0}::{1}::is_read_write_access_field_v<Field>;",
@@ -2180,7 +2203,7 @@ int main(int argc, char* argv[])
                 for (const auto& reg : peripheral.registers)
                 {
                     if (false == reg.linear.read_access.is_empty() ||
-                        (false == peripheral.is_indexed() && true == reg.is_looped() && "ro" == reg.looped.access))
+                        (false == peripheral.is_indexed() && true == reg.is_looped() && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                     {
                         std::println(p_file,
                                      "template<{0}::{1}_{2}_ReadAccess L> constexpr inline auto operator~(L left_a)",
@@ -2292,7 +2315,7 @@ int main(int argc, char* argv[])
                         std::println(p_file, "}}");
                     }
                     if (false == reg.linear.write_access.is_empty() ||
-                        (false == peripheral.is_indexed() && true == reg.is_looped() && "wo" == reg.looped.access))
+                        (false == peripheral.is_indexed() && true == reg.is_looped() && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                     {
                         std::println(p_file,
                                      "template<{0}::{1}_{2}_WriteAccess L> constexpr inline auto operator~(L left_a)",
@@ -2364,7 +2387,8 @@ int main(int argc, char* argv[])
                         std::println(p_file, "}}");
                     }
                     if (false == reg.linear.read_write_access.is_empty() ||
-                        (false == peripheral.is_indexed() && true == reg.is_looped() && "rw" == reg.looped.access))
+                        (false == peripheral.is_indexed() && true == reg.is_looped() &&
+                         (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                     {
                         std::println(p_file,
                                      "template<{0}::{1}_{2}_ReadWriteAccess L> constexpr inline auto operator~(L left_a)",
@@ -2624,13 +2648,13 @@ int main(int argc, char* argv[])
 
                     if (true == reg.looped)
                     {
-                        if ("wo" == reg.looped.access)
+                        if (UniversalDeviceDescriptor::Access::write == reg.looped.access)
                         {
                             // TODO: implementation
                             std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                         }
 
-                        if ("rw" == reg.looped.access)
+                        if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access)
                         {
                             std::println(p_file,
                                          "inline auto operator << ({0}::{1}::{2}::{3}Looped left_a, {0}::{1}::{2}::{4} right_a)",
@@ -2670,7 +2694,7 @@ int main(int argc, char* argv[])
                     {
                         VariantWriter vw2(p_file, instance.variants);
                         {
-                            if ("ro" == reg.looped.access)
+                            if (UniversalDeviceDescriptor::Access::read == reg.looped.access)
                             {
                                 std::println(p_file,
                                              "constexpr inline auto operator~({0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data left_a)",
@@ -2769,7 +2793,7 @@ int main(int argc, char* argv[])
                                     instance.name.default_);
                                 std::println(p_file, "}}");
                             }
-                            if ("wo" == reg.looped.access)
+                            if (UniversalDeviceDescriptor::Access::write == reg.looped.access)
                             {
                                 std::println(p_file,
                                              "constexpr inline auto operator~({0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data left_a)",
@@ -2843,7 +2867,7 @@ int main(int argc, char* argv[])
 
                                 std::println(p_file, "}}");
                             }
-                            if ("rw" == reg.looped.access)
+                            if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access)
                             {
                                 std::println(p_file,
                                              "constexpr inline auto operator~({0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data left_a)",
