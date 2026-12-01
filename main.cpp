@@ -702,10 +702,6 @@ int main(int argc, char* argv[])
         return -1;
     }
 
-    // non indexed periph
-    // non indexed periph, some registes are looped
-    // indexed periph
-
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     const auto local_time = std::chrono::current_zone()->to_local(now);
     const auto peripheral_namespace =
@@ -893,7 +889,7 @@ int main(int argc, char* argv[])
                                         std::println(p_file, "struct {}", bitfield.name.default_);
                                         std::println(p_file, "{{");
                                         std::println(p_file, "{0}({1} value_a)", bitfield.name.default_, get_storage_type(reg.width));
-                                        std::println(p_file, ": value(value_a)");
+                                        std::println(p_file, ": value((value_a & 0x{0:X}u) << {1}u)", get_bitmask(bitfield.width), bitfield.offset);
                                         std::println(p_file, "{{");
                                         std::println(p_file, "}}");
                                         std::println(p_file, "operator ReadWriteAccessData() const");
@@ -1408,7 +1404,7 @@ int main(int argc, char* argv[])
                                     std::println(p_file, "{{");
                                     std::println(p_file, "operator ReadAccessData() const");
                                     std::println(p_file, "{{");
-                                    std::println(p_file, "return static_cast<ReadAccessData>(this->value);");
+                                    std::println(p_file, "return static_cast<ReadAccessData>(this->value << {0}u);", bitfield.offset);
                                     std::println(p_file, "}}");
                                     std::println(p_file, "private:");
                                     std::println(p_file, "{0} value;", get_storage_type(reg.width));
@@ -1702,7 +1698,7 @@ int main(int argc, char* argv[])
                             std::println(p_file, "struct {}", bitfield.name.default_);
                             std::println(p_file, "{{");
                             std::println(p_file, "{0}({1} value_a)", bitfield.name.default_, get_storage_type(reg.width));
-                            std::println(p_file, ": value(value_a)");
+                            std::println(p_file, ": value((value_a & 0x{0:X}u) << {1}u)", get_bitmask(bitfield.width), bitfield.offset);
                             std::println(p_file, "{{");
                             std::println(p_file, "}}");
                             std::println(p_file, "operator ReadWriteAccessData() const");
@@ -1720,6 +1716,7 @@ int main(int argc, char* argv[])
                             std::println(p_file, "}}");
                             std::println(p_file, "private:");
                             std::println(p_file, "{0} value;", get_storage_type(reg.width));
+                            std::println(p_file, "friend {0};", reg.name);
                             std::println(p_file, "}};");
                         }
                     }
@@ -1816,7 +1813,14 @@ int main(int argc, char* argv[])
                                 // TODO: implementation
                                 std::println(p_file, "{0}& operator = ({1} bitfield_a)", reg.name, bitfield.name.default_);
                                 std::println(p_file, "{{");
-                                std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                if (reg.width <= 4u)
+                                {
+                                    std::println(p_file, "this->data = bitfield_a.value;");
+                                }
+                                else
+                                {
+                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                }
                                 std::println(p_file, "return *this;");
                                 std::println(p_file, "}}");
                             }
