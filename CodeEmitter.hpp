@@ -17,11 +17,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string_view>
+#include <vector>
 
 class CodeEmitter
 {
 public:
-    struct bitfield
+    struct bitfield // non_constructible
     {
         struct Declaration
         {
@@ -30,6 +31,21 @@ public:
             std::size_t width;
             std::size_t offset;
             std::string_view access;
+        };
+    };
+    struct flags // non_constructible
+    {
+        struct Declaration
+        {
+            struct Field
+            {
+                std::string_view name;
+                std::string_view description;
+                std::size_t offset;
+            };
+
+            std::string_view access;
+            std::vector<Field> fields;
         };
     };
 
@@ -45,6 +61,7 @@ public:
     }
 
     void emit(const Register& register_a, const bitfield::Declaration& declaration_a);
+    void emit(const Register& register_a, const flags::Declaration& declaration_a);
 
 private:
     FILE* p_file;

@@ -445,6 +445,19 @@ bool validate_format_file(const xjson::Document::Object& root_a)
     return true;
 }
 
+std::vector<CodeEmitter::flags::Declaration::Field> convert(const std::vector<UniversalDeviceDescriptor::Bus::Peripheral::Register::Field>& fields_a)
+{
+    std::vector<CodeEmitter::flags::Declaration::Field> ret;
+    ret.reserve(fields_a.size());
+
+    for (const auto field : fields_a)
+    {
+        ret.push_back({ .name = field.name.default_, .description = field.description, .offset = field.offset });
+    }
+
+    return ret;
+}
+
 int main(int argc, char* argv[])
 {
     using namespace std::chrono_literals;
@@ -1350,18 +1363,9 @@ int main(int argc, char* argv[])
                         {
                             if (false == reg.linear.read_access.flags.empty())
                             {
-                                std::println(p_file, "enum class ReadAccessFlag : {}", get_storage_type(reg.width));
-                                std::println(p_file, "{{");
-                                for (const auto& field : reg.linear.read_access.flags)
-                                {
-                                    std::println(p_file,
-                                                 "{0} = 0x1u << {1}u{2} // {3}",
-                                                 field.name.default_,
-                                                 field.offset,
-                                                 &field != &(reg.linear.read_access.flags.back()) ? "," : "",
-                                                 field.description);
-                                }
-                                std::println(p_file, "}};");
+                                code_emitter.emit(
+                                    CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                    CodeEmitter::flags::Declaration { .access = "ReadAccess", .fields = convert(reg.linear.read_access.flags) });
                             }
                             if (false == reg.linear.read_access.enums.empty())
                             {
@@ -1400,18 +1404,9 @@ int main(int argc, char* argv[])
                         {
                             if (false == reg.linear.write_access.flags.empty())
                             {
-                                std::println(p_file, "enum class WriteAccessFlag : {}", get_storage_type(reg.width));
-                                std::println(p_file, "{{");
-                                for (const auto& field : reg.linear.read_write_access.flags)
-                                {
-                                    std::println(p_file,
-                                                 "{0} = 0x1u << {1}u{2} // {3}",
-                                                 field.name.default_,
-                                                 field.offset,
-                                                 &field != &(reg.linear.read_write_access.flags.back()) ? "," : "",
-                                                 field.description);
-                                }
-                                std::println(p_file, "}};");
+                                code_emitter.emit(
+                                    CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                    CodeEmitter::flags::Declaration { .access = "WriteAccess", .fields = convert(reg.linear.write_access.flags) });
                             }
                             if (false == reg.linear.write_access.enums.empty())
                             {
@@ -1450,18 +1445,9 @@ int main(int argc, char* argv[])
                         {
                             if (false == reg.linear.read_write_access.flags.empty())
                             {
-                                std::println(p_file, "enum class ReadWriteAccessFlag : {}", get_storage_type(reg.width));
-                                std::println(p_file, "{{");
-                                for (const auto& field : reg.linear.read_write_access.flags)
-                                {
-                                    std::println(p_file,
-                                                 "{0} = 0x1u << {1}u{2} // {3}",
-                                                 field.name.default_,
-                                                 field.offset,
-                                                 &field != &(reg.linear.read_write_access.flags.back()) ? "," : "",
-                                                 field.description);
-                                }
-                                std::println(p_file, "}};");
+                                code_emitter.emit(
+                                    CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                    CodeEmitter::flags::Declaration { .access = "ReadWriteAccess", .fields = convert(reg.linear.read_write_access.flags) });
                             }
 
                             if (false == reg.linear.read_write_access.enums.empty())
@@ -1484,19 +1470,6 @@ int main(int argc, char* argv[])
                                     std::println(p_file, "}};");
                                 }
                             }
-                        }
-
-                        if (false == reg.linear.read_access.flags.empty())
-                        {
-                            std::println(p_file, "using enum ReadAccessFlag;");
-                        }
-                        if (false == reg.linear.write_access.flags.empty())
-                        {
-                            std::println(p_file, "using enum WriteAccessFlag;");
-                        }
-                        if (false == reg.linear.read_write_access.flags.empty())
-                        {
-                            std::println(p_file, "using enum ReadWriteAccessFlag;");
                         }
 
                         std::print(p_file, "\n");

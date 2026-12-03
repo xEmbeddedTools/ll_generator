@@ -34,30 +34,32 @@ std::uint32_t get_bitmask(std::uint32_t width_a)
 
     return mask;
 }
+
+std::string_view get_storage_type(std::size_t width_a)
+{
+    assert(0u != width_a);
+
+    if (1u == width_a)
+    {
+        return "std::uint8_t";
+    }
+    if (2u == width_a)
+    {
+        return "std::uint16_t";
+    }
+    if (width_a >= 4u)
+    {
+        return "std::uint32_t";
+    }
+
+    return "";
+};
+
 } // namespace
 
 void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& declaration_a)
 {
     assert(nullptr != this->p_file);
-
-    auto get_storage_type = [](std::size_t width_a) {
-        assert(0u != width_a);
-
-        if (1u == width_a)
-        {
-            return "std::uint8_t";
-        }
-        if (2u == width_a)
-        {
-            return "std::uint16_t";
-        }
-        if (width_a >= 4u)
-        {
-            return "std::uint32_t";
-        }
-
-        return "";
-    };
 
     std::println(this->p_file, "// {0}", declaration_a.description);
     std::println(this->p_file, "struct {0}", declaration_a.name);
@@ -79,10 +81,12 @@ void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& 
     }
     else
     {
-        std::uint32_t idx = declaration_a.offset / 32u;
+        const std::uint32_t idx = declaration_a.offset / 32u;
+        const std::uint32_t count = register_a.width / 4u;
+
         std::println(this->p_file, "return {0}Data{{", declaration_a.access);
 
-        for (std::uint32_t i = 0; i < register_a.width / 4u; i++)
+        for (std::uint32_t i = 0; i < count; i++)
         {
             if (i != idx)
             {
@@ -93,7 +97,7 @@ void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& 
                 std::print(this->p_file, "(this->value) << {0}", declaration_a.offset % 32u);
             }
 
-            std::print(this->p_file, "{0}", i + 1u < register_a.width / 4u ? "," : "");
+            std::print(this->p_file, "{0}", i + 1u < count ? "," : "");
         }
         std::println(this->p_file, "}};");
     }
@@ -103,4 +107,16 @@ void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& 
     std::println(this->p_file, "{0} value;", get_storage_type(register_a.width));
     std::println(this->p_file, "friend {0};", register_a.name);
     std::println(this->p_file, "}};");
+}
+
+void CodeEmitter::emit(const Register& register_a, const flags::Declaration& declaration_a)
+{
+    std::println(this->p_file, "enum class {0}Flag : {1}", declaration_a.access, get_storage_type(register_a.width));
+    std::println(this->p_file, "{{");
+    for (const auto& field : declaration_a.fields)
+    {
+        std::println(p_file, "{0} = 0x1u << {1}u{2} // {3}", field.name, field.offset, &field != &(declaration_a.fields.back()) ? "," : "", field.description);
+    }
+    std::println(this->p_file, "}};");
+    std::println(this->p_file, "using enum {0}Flag;", declaration_a.access);
 }
