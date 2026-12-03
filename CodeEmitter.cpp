@@ -1,0 +1,106 @@
+// This file is part of the xmcu project.
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// this
+#include <CodeEmitter.hpp>
+
+// std
+#include <cassert>
+#include <print>
+
+namespace {
+std::uint32_t get_bitmask(std::uint32_t width_a)
+{
+    std::uint32_t mask = 0;
+
+    if (width_a >= 32u)
+    {
+        mask = 0xFFFFFFFFu;
+    }
+    else
+    {
+        mask = (1u << width_a) - 1u;
+    }
+
+    return mask;
+}
+} // namespace
+
+void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& declaration_a)
+{
+    assert(nullptr != this->p_file);
+
+    auto get_storage_type = [](std::size_t width_a) {
+        assert(0u != width_a);
+
+        if (1u == width_a)
+        {
+            return "std::uint8_t";
+        }
+        if (2u == width_a)
+        {
+            return "std::uint16_t";
+        }
+        if (width_a >= 4u)
+        {
+            return "std::uint32_t";
+        }
+
+        return "";
+    };
+
+    std::println(this->p_file, "// {0}", declaration_a.description);
+    std::println(this->p_file, "struct {0}", declaration_a.name);
+    std::println(this->p_file, "{{");
+    if ("WriteAccess" == declaration_a.access || "ReadWriteAccess" == declaration_a.access)
+    {
+        std::println(this->p_file, "{0}({1} value_a)", declaration_a.name, get_storage_type(register_a.width));
+        std::println(this->p_file, ": value(value_a & 0x{0:X}u)", get_bitmask(declaration_a.width));
+        std::println(this->p_file, "{{");
+        std::println(this->p_file, "}}");
+    }
+
+    std::println(this->p_file, "operator {0}Data() const", declaration_a.access);
+    std::println(this->p_file, "{{");
+
+    if (register_a.width <= 4u)
+    {
+        std::println(p_file, "return static_cast<{0}Data>(this->value << {1}u);", declaration_a.access, declaration_a.offset);
+    }
+    else
+    {
+        std::uint32_t idx = declaration_a.offset / 32u;
+        std::println(this->p_file, "return {0}Data{{", declaration_a.access);
+
+        for (std::uint32_t i = 0; i < register_a.width / 4u; i++)
+        {
+            if (i != idx)
+            {
+                std::print(this->p_file, "0x0u");
+            }
+            else
+            {
+                std::print(this->p_file, "(this->value) << {0}", declaration_a.offset % 32u);
+            }
+
+            std::print(this->p_file, "{0}", i + 1u < register_a.width / 4u ? "," : "");
+        }
+        std::println(this->p_file, "}};");
+    }
+    std::println(this->p_file, "}}");
+
+    std::println(this->p_file, "private:");
+    std::println(this->p_file, "{0} value;", get_storage_type(register_a.width));
+    std::println(this->p_file, "friend {0};", register_a.name);
+    std::println(this->p_file, "}};");
+}

@@ -24,6 +24,7 @@
 #include <xjson/Document.hpp>
 
 // this
+#include <CodeEmitter.hpp>
 #include <UniversalDeviceDescriptor.hpp>
 #include <VariantWriter.hpp>
 #include <common/Version.hpp>
@@ -702,6 +703,8 @@ int main(int argc, char* argv[])
         return -1;
     }
 
+    CodeEmitter code_emitter { p_file };
+
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     const auto local_time = std::chrono::current_zone()->to_local(now);
     const auto peripheral_namespace =
@@ -886,27 +889,12 @@ int main(int argc, char* argv[])
                                 {
                                     for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                                     {
-                                        std::println(p_file, "struct {}", bitfield.name.default_);
-                                        std::println(p_file, "{{");
-                                        std::println(p_file, "{0}({1} value_a)", bitfield.name.default_, get_storage_type(reg.width));
-                                        std::println(p_file, ": value((value_a & 0x{0:X}u) << {1}u)", get_bitmask(bitfield.width), bitfield.offset);
-                                        std::println(p_file, "{{");
-                                        std::println(p_file, "}}");
-                                        std::println(p_file, "operator ReadWriteAccessData() const");
-                                        std::println(p_file, "{{");
-                                        if (reg.width <= 4u)
-                                        {
-                                            std::println(p_file, "return static_cast<ReadWriteAccessData>(this->value);");
-                                        }
-                                        else
-                                        {
-                                            // TODO: implementation
-                                            std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
-                                        }
-                                        std::println(p_file, "}}");
-                                        std::println(p_file, "private:");
-                                        std::println(p_file, "{0} value;", get_storage_type(reg.width));
-                                        std::println(p_file, "}};");
+                                        code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                          CodeEmitter::bitfield::Declaration { .name = bitfield.name.default_,
+                                                                                               .description = bitfield.description,
+                                                                                               .width = bitfield.width,
+                                                                                               .offset = bitfield.offset,
+                                                                                               .access = get_access(bitfield.access) });
                                     }
                                 }
                             }
@@ -1399,16 +1387,12 @@ int main(int argc, char* argv[])
                             {
                                 for (const auto& bitfield : reg.linear.read_access.bitfields)
                                 {
-                                    std::println(p_file, "// {0}", bitfield.description);
-                                    std::println(p_file, "struct {}", bitfield.name.default_);
-                                    std::println(p_file, "{{");
-                                    std::println(p_file, "operator ReadAccessData() const");
-                                    std::println(p_file, "{{");
-                                    std::println(p_file, "return static_cast<ReadAccessData>(this->value << {0}u);", bitfield.offset);
-                                    std::println(p_file, "}}");
-                                    std::println(p_file, "private:");
-                                    std::println(p_file, "{0} value;", get_storage_type(reg.width));
-                                    std::println(p_file, "}};");
+                                    code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                      CodeEmitter::bitfield::Declaration { .name = bitfield.name.default_,
+                                                                                           .description = bitfield.description,
+                                                                                           .width = bitfield.width,
+                                                                                           .offset = bitfield.offset,
+                                                                                           .access = get_access(bitfield.access) });
                                 }
                             }
                         }
@@ -1453,16 +1437,12 @@ int main(int argc, char* argv[])
                             {
                                 for (const auto& bitfield : reg.linear.write_access.bitfields)
                                 {
-                                    std::println(p_file, "// {0}", bitfield.description);
-                                    std::println(p_file, "struct {}", bitfield.name.default_);
-                                    std::println(p_file, "{{");
-                                    std::println(p_file, "{0}({1} value_a)", bitfield.name.default_, get_storage_type(reg.width));
-                                    std::println(p_file, ": value(value_a)");
-                                    std::println(p_file, "{{");
-                                    std::println(p_file, "}}");
-                                    std::println(p_file, "private:");
-                                    std::println(p_file, "{0} value;", get_storage_type(reg.width));
-                                    std::println(p_file, "}};");
+                                    code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                      CodeEmitter::bitfield::Declaration { .name = bitfield.name.default_,
+                                                                                           .description = bitfield.description,
+                                                                                           .width = bitfield.width,
+                                                                                           .offset = bitfield.offset,
+                                                                                           .access = get_access(bitfield.access) });
                                 }
                             }
                         }
@@ -1694,30 +1674,12 @@ int main(int argc, char* argv[])
                     {
                         for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                         {
-                            std::println(p_file, "// {0}", bitfield.description);
-                            std::println(p_file, "struct {}", bitfield.name.default_);
-                            std::println(p_file, "{{");
-                            std::println(p_file, "{0}({1} value_a)", bitfield.name.default_, get_storage_type(reg.width));
-                            std::println(p_file, ": value((value_a & 0x{0:X}u) << {1}u)", get_bitmask(bitfield.width), bitfield.offset);
-                            std::println(p_file, "{{");
-                            std::println(p_file, "}}");
-                            std::println(p_file, "operator ReadWriteAccessData() const");
-                            std::println(p_file, "{{");
-                            if (reg.width <= 4u)
-                            {
-                                std::println(p_file, "return static_cast<ReadWriteAccessData>(this->value);");
-                            }
-                            else
-                            {
-                                // TODO: implementation
-                                std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
-                                std::println(p_file, "return ReadWriteAccessData{{}};");
-                            }
-                            std::println(p_file, "}}");
-                            std::println(p_file, "private:");
-                            std::println(p_file, "{0} value;", get_storage_type(reg.width));
-                            std::println(p_file, "friend {0};", reg.name);
-                            std::println(p_file, "}};");
+                            code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                              CodeEmitter::bitfield::Declaration { .name = bitfield.name.default_,
+                                                                                   .description = bitfield.description,
+                                                                                   .width = bitfield.width,
+                                                                                   .offset = bitfield.offset,
+                                                                                   .access = get_access(bitfield.access) });
                         }
                     }
 
