@@ -2957,7 +2957,7 @@ int main(int argc, char* argv[])
             {
                 VariantWriter vw2(p_file, instance.variants);
                 {
-                    std::println(p_file, "using {0} = {1}::{2}::{3};", instance.name.alias, peripheral_namespace, peripheral.name, instance.name.primary);
+                    code_emitter.emit(CodeEmitter::alias::Instance { .alias = instance.name.alias, .source = instance.name.primary });
                 }
             }
 
@@ -2968,59 +2968,56 @@ int main(int argc, char* argv[])
                 {
                     for (const auto& en : reg.looped.enums)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Flag { .target = en.name.alias, .name = en.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Flag { .alias = en.name.alias, .source = en.name.primary });
                     }
                 }
 
                 for (const auto& flag : reg.linear.read_access.flags)
                 {
-                    code_emitter.emit(CodeEmitter::alias::Flag { .target = flag.name.alias, .name = flag.name.primary });
+                    code_emitter.emit(CodeEmitter::alias::Flag { .alias = flag.name.alias, .source = flag.name.primary });
                 }
                 for (const auto& flag : reg.linear.write_access.flags)
                 {
-                    code_emitter.emit(CodeEmitter::alias::Flag { .target = flag.name.alias, .name = flag.name.primary });
+                    code_emitter.emit(CodeEmitter::alias::Flag { .alias = flag.name.alias, .source = flag.name.primary });
                 }
                 for (const auto& flag : reg.linear.read_write_access.flags)
                 {
-                    code_emitter.emit(CodeEmitter::alias::Flag { .target = flag.name.alias, .name = flag.name.primary });
+                    code_emitter.emit(CodeEmitter::alias::Flag { .alias = flag.name.alias, .source = flag.name.primary });
                 }
 
                 for (const auto& en : reg.linear.read_access.enums)
                 {
                     for (const auto& field : en.enums)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum { .target = field.name.alias, .name = en.name.primary, .field = field.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .source = en.name.primary, .field = field.name.primary });
                     }
                 }
                 for (const auto& en : reg.linear.write_access.enums)
                 {
                     for (const auto& field : en.enums)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum { .target = field.name.alias, .name = en.name.primary, .field = field.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .source = en.name.primary, .field = field.name.primary });
                     }
                 }
                 for (const auto& en : reg.linear.read_write_access.enums)
                 {
                     for (const auto& field : en.enums)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum { .target = field.name.alias, .name = en.name.primary, .field = field.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .source = en.name.primary, .field = field.name.primary });
                     }
                 }
 
                 for (const auto& bitfield : reg.linear.read_access.bitfields)
                 {
-                    std::println(
-                        p_file, "using {0} = {1}::{2}::{3}::{4};", bitfield.name.alias, peripheral_namespace, peripheral.name, reg.name, bitfield.name.primary);
+                    code_emitter.emit(CodeEmitter::alias::Bitfield { .alias = bitfield.name.alias, .source = bitfield.name.primary });
                 }
                 for (const auto& bitfield : reg.linear.write_access.bitfields)
                 {
-                    std::println(
-                        p_file, "using {0} = {1}::{2}::{3}::{4};", bitfield.name.alias, peripheral_namespace, peripheral.name, reg.name, bitfield.name.primary);
+                    code_emitter.emit(CodeEmitter::alias::Bitfield { .alias = bitfield.name.alias, .source = bitfield.name.primary });
                 }
                 for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                 {
-                    std::println(
-                        p_file, "using {0} = {1}::{2}::{3}::{4};", bitfield.name.alias, peripheral_namespace, peripheral.name, reg.name, bitfield.name.primary);
+                    code_emitter.emit(CodeEmitter::alias::Bitfield { .alias = bitfield.name.alias, .source = bitfield.name.primary });
                 }
             }
         }

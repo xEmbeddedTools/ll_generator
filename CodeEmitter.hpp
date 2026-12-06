@@ -76,18 +76,24 @@ public:
     {
         struct Flag
         {
-            std::string_view target;
-            std::string_view name;
+            std::string_view alias;
+            std::string_view source;
         };
         struct Enum
         {
-            std::string_view target;
-            std::string_view name;
+            std::string_view alias;
+            std::string_view source;
             std::string_view field;
         };
         struct Bitfield
         {
-            // std::string_view target;
+            std::string_view alias;
+            std::string_view source;
+        };
+        struct Instance
+        {
+            std::string_view alias;
+            std::string_view source;
         };
     };
     struct bitfield // non_constructible
@@ -164,6 +170,7 @@ public:
     void emit(const alias::Flag& flag_a);
     void emit(const alias::Enum& enum_a);
     void emit(const alias::Bitfield& flag_a);
+    void emit(const alias::Instance& instance_a);
     void emit(const bitfield::Declaration& declaration_a);
     void emit(const flags::Declaration& declaration_a);
     void emit(const enums::Declaration& declaration_a);

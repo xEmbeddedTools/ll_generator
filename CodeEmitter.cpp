@@ -96,7 +96,6 @@ std::string_view to_string(CodeEmitter::Access access_a)
 
     std::unreachable();
 }
-
 } // namespace
 
 PeripheralContext::PeripheralContext(CodeEmitter* p_owner_a, std::string_view name_a)
@@ -160,7 +159,7 @@ void CodeEmitter::emit(const alias::Flag& flag_a)
     assert(false == this->peripheral.name.empty());
 
     std::println(
-        this->p_file, "constexpr auto {0} = {1}::{2}::{3}::{4};", flag_a.target, this->full_namespace, this->peripheral.name, this->reg.name, flag_a.name);
+        this->p_file, "constexpr auto {0} = {1}::{2}::{3}::{4};", flag_a.alias, this->full_namespace, this->peripheral.name, this->reg.name, flag_a.source);
 }
 void CodeEmitter::emit(const alias::Enum& enum_a)
 {
@@ -170,12 +169,28 @@ void CodeEmitter::emit(const alias::Enum& enum_a)
 
     std::println(this->p_file,
                  "constexpr auto {0} = {1}::{2}::{3}::{4}::{5};",
-                 enum_a.target,
+                 enum_a.alias,
                  this->full_namespace,
                  this->peripheral.name,
                  this->reg.name,
-                 enum_a.name,
+                 enum_a.source,
                  enum_a.field);
+}
+void CodeEmitter::emit(const alias::Bitfield& bitfield_a)
+{
+    assert(nullptr != this->p_file);
+    assert(false == this->reg.name.empty() && 0u != this->reg.width);
+    assert(false == this->peripheral.name.empty());
+
+    std::println(
+        this->p_file, "using {0} = {1}::{2}::{3}::{4};", bitfield_a.alias, this->full_namespace, this->peripheral.name, this->reg.name, bitfield_a.source);
+}
+void CodeEmitter::emit(const alias::Instance& instance_a)
+{
+    assert(nullptr != this->p_file);
+    assert(false == this->peripheral.name.empty());
+
+    std::println(this->p_file, "using {0} = {1}::{2}::{3};", instance_a.alias, this->full_namespace, this->peripheral.name, instance_a.source);
 }
 
 void CodeEmitter::emit(const bitfield::Declaration& declaration_a)
