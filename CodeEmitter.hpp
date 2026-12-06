@@ -21,6 +21,42 @@
 #include <type_traits>
 #include <vector>
 
+class CodeEmitter;
+
+class PeripheralContext
+{
+public:
+    ~PeripheralContext();
+    PeripheralContext(PeripheralContext&& other_a)
+        : p_owner(other_a.p_owner)
+    {
+        other_a.p_owner = nullptr;
+    }
+
+private:
+    PeripheralContext(CodeEmitter* p_owner_a, std::string_view name_a);
+    CodeEmitter* p_owner = nullptr;
+
+    friend CodeEmitter;
+};
+
+class RegisterContext
+{
+public:
+    ~RegisterContext();
+    RegisterContext(RegisterContext&& other_a)
+        : p_owner(other_a.p_owner)
+    {
+        other_a.p_owner = nullptr;
+    }
+
+private:
+    RegisterContext(CodeEmitter* p_owner_a, std::string_view name_a, std::size_t width_a);
+    CodeEmitter* p_owner = nullptr;
+
+    friend CodeEmitter;
+};
+
 class CodeEmitter
 {
 public:
@@ -45,14 +81,13 @@ public:
         };
         struct Enum
         {
-           std::string_view target;
-           std::string_view name;
-           std::string_view field;
-
+            std::string_view target;
+            std::string_view name;
+            std::string_view field;
         };
         struct Bitfield
         {
-            //std::string_view target;
+            // std::string_view target;
         };
     };
     struct bitfield // non_constructible
@@ -102,12 +137,12 @@ public:
 
     struct Perihperal
     {
-        std::string_view name;
+        std::string_view name = "";
     };
     struct Register
     {
-        std::string_view name;
-        std::size_t width;
+        std::string_view name = "";
+        std::size_t width = 0u;
     };
 
     CodeEmitter(FILE* p_file_a, std::string_view namespace_a)
@@ -116,13 +151,13 @@ public:
     {
     }
 
-    void set_active(const Perihperal& peripheral_a)
+    [[nodiscard]] PeripheralContext enter(const Perihperal& peripheral_a)
     {
-        this->peripheral = peripheral_a;
+        return { this, peripheral_a.name };
     }
-    void set_active(const Register& register_a)
+    [[nodiscard]] RegisterContext enter(const Register& register_a)
     {
-        this->reg = register_a;
+        return { this, register_a.name, register_a.width };
     }
 
     void emit(const type::Declaration& declaration_a);
@@ -141,6 +176,8 @@ private:
     Perihperal peripheral;
     Register reg;
 
+    friend PeripheralContext;
+    friend RegisterContext;
 };
 
 constexpr auto operator|(CodeEmitter::Access left_a, CodeEmitter::Access right_a)

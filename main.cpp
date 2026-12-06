@@ -762,7 +762,7 @@ int main(int argc, char* argv[])
 
         for (const auto& peripheral : bus.peripherals)
         {
-            code_emitter.set_active(CodeEmitter::Perihperal { .name = peripheral.name });
+            auto peripheral_context = code_emitter.enter(CodeEmitter::Perihperal { .name = peripheral.name });
             std::println(stdout, " - generating {0}", peripheral.name);
 
             std::println(p_file, "// {}", peripheral.description);
@@ -796,7 +796,7 @@ int main(int argc, char* argv[])
 
                 for (const auto& reg : peripheral.registers)
                 {
-                    code_emitter.set_active(CodeEmitter::Register { .name = reg.name, .width = reg.width });
+                    auto register_context = code_emitter.enter(CodeEmitter::Register { .name = reg.name, .width = reg.width });
 
                     if (false == reg.linear.is_empty())
                     {
@@ -1055,7 +1055,7 @@ int main(int argc, char* argv[])
                 std::println(p_file, "{{");
                 for (const auto& reg : peripheral.registers)
                 {
-                    code_emitter.set_active(CodeEmitter::Register { .name = reg.name, .width = reg.width });
+                    auto register_context = code_emitter.enter(CodeEmitter::Register { .name = reg.name, .width = reg.width });
 
                     std::println(p_file, "// {}", reg.description);
                     std::println(p_file, "struct {}", reg.name);
@@ -1232,7 +1232,7 @@ int main(int argc, char* argv[])
             {
                 for (const auto& reg : peripheral.registers)
                 {
-                    code_emitter.set_active(CodeEmitter::Register { .name = reg.name, .width = reg.width });
+                    auto register_context = code_emitter.enter(CodeEmitter::Register { .name = reg.name, .width = reg.width });
 
                     std::println(p_file, "// {0}", reg.description);
                     std::println(p_file, "struct {0}", reg.name);
@@ -1827,7 +1827,7 @@ int main(int argc, char* argv[])
                 std::uint32_t idx = 0u;
                 for (const auto& reg : peripheral.registers)
                 {
-                    code_emitter.set_active(CodeEmitter::Register { .name = reg.name, .width = reg.width });
+                    auto register_context = code_emitter.enter(CodeEmitter::Register { .name = reg.name, .width = reg.width });
 
                     std::uint32_t padding = reg.offset - offset;
 
@@ -2950,7 +2950,7 @@ int main(int argc, char* argv[])
     {
         for (const auto& peripheral : bus.peripherals)
         {
-            code_emitter.set_active(CodeEmitter::Perihperal { .name = peripheral.name });
+            auto peripheral_context = code_emitter.enter(CodeEmitter::Perihperal { .name = peripheral.name });
             std::println(p_file, "// {0}", peripheral.name);
 
             for (const auto& instance : peripheral.instances)
@@ -2963,7 +2963,7 @@ int main(int argc, char* argv[])
 
             for (const auto& reg : peripheral.registers)
             {
-                code_emitter.set_active(CodeEmitter::Register { .name = reg.name, .width = reg.width });
+                auto register_context = code_emitter.enter(CodeEmitter::Register { .name = reg.name, .width = reg.width });
                 if (true == reg.is_looped())
                 {
                     for (const auto& en : reg.looped.enums)

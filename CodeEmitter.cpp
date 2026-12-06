@@ -99,9 +99,39 @@ std::string_view to_string(CodeEmitter::Access access_a)
 
 } // namespace
 
+PeripheralContext::PeripheralContext(CodeEmitter* p_owner_a, std::string_view name_a)
+    : p_owner(p_owner_a)
+{
+    this->p_owner->peripheral = CodeEmitter::Perihperal { .name = name_a };
+}
+PeripheralContext::~PeripheralContext()
+{
+    if (nullptr != this->p_owner)
+    {
+        this->p_owner->peripheral = {};
+        this->p_owner = nullptr;
+    }
+}
+
+RegisterContext::RegisterContext(CodeEmitter* p_owner_a, std::string_view name_a, std::size_t width_a)
+    : p_owner(p_owner_a)
+{
+    this->p_owner->reg = CodeEmitter::Register { .name = name_a, .width = width_a };
+}
+RegisterContext::~RegisterContext()
+{
+    if (nullptr != this->p_owner)
+    {
+        this->p_owner->reg = {};
+        this->p_owner = nullptr;
+    }
+}
+
 void CodeEmitter::emit(const type::Declaration& declaration_a)
 {
     assert(nullptr != this->p_file);
+    assert(false == this->reg.name.empty() && 0u != this->reg.width);
+    assert(false == this->peripheral.name.empty());
 
     if (this->reg.width <= 4u)
     {
@@ -125,11 +155,19 @@ void CodeEmitter::emit(const type::Declaration& declaration_a)
 }
 void CodeEmitter::emit(const alias::Flag& flag_a)
 {
+    assert(nullptr != this->p_file);
+    assert(false == this->reg.name.empty() && 0u != this->reg.width);
+    assert(false == this->peripheral.name.empty());
+
     std::println(
         this->p_file, "constexpr auto {0} = {1}::{2}::{3}::{4};", flag_a.target, this->full_namespace, this->peripheral.name, this->reg.name, flag_a.name);
 }
 void CodeEmitter::emit(const alias::Enum& enum_a)
 {
+    assert(nullptr != this->p_file);
+    assert(false == this->reg.name.empty() && 0u != this->reg.width);
+    assert(false == this->peripheral.name.empty());
+
     std::println(this->p_file,
                  "constexpr auto {0} = {1}::{2}::{3}::{4}::{5};",
                  enum_a.target,
@@ -143,6 +181,8 @@ void CodeEmitter::emit(const alias::Enum& enum_a)
 void CodeEmitter::emit(const bitfield::Declaration& declaration_a)
 {
     assert(nullptr != this->p_file);
+    assert(false == this->reg.name.empty() && 0u != this->reg.width);
+    assert(false == this->peripheral.name.empty());
 
     std::println(this->p_file, "// {0}", declaration_a.description);
     std::println(this->p_file, "struct {0}", declaration_a.name);
@@ -194,6 +234,8 @@ void CodeEmitter::emit(const bitfield::Declaration& declaration_a)
 void CodeEmitter::emit(const flags::Declaration& declaration_a)
 {
     assert(nullptr != this->p_file);
+    assert(false == this->reg.name.empty() && 0u != this->reg.width);
+    assert(false == this->peripheral.name.empty());
 
     std::println(this->p_file, "enum class {0}Flag : {1}", to_string(declaration_a.access), get_field_value_type(this->reg.width));
     std::println(this->p_file, "{{");
@@ -213,6 +255,10 @@ void CodeEmitter::emit(const flags::Declaration& declaration_a)
 }
 void CodeEmitter::emit(const enums::Declaration& declaration_a)
 {
+    assert(nullptr != this->p_file);
+    assert(false == this->reg.name.empty() && 0u != this->reg.width);
+    assert(false == this->peripheral.name.empty());
+
     std::println(this->p_file, "// {0}", declaration_a.description);
     std::println(this->p_file, "enum class {0} : {1}", declaration_a.name, get_field_value_type(this->reg.width));
     std::println(this->p_file, "{{");
