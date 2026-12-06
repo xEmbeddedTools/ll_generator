@@ -99,13 +99,13 @@ std::string_view to_string(CodeEmitter::Access access_a)
 
 } // namespace
 
-void CodeEmitter::emit(const Register& register_a, const type::Declaration& declaration_a)
+void CodeEmitter::emit(const type::Declaration& declaration_a)
 {
     assert(nullptr != this->p_file);
 
-    if (register_a.width <= 4u)
+    if (this->reg.width <= 4u)
     {
-        std::println(this->p_file, "enum class {} : {};", declaration_a.name, get_field_value_type(register_a.width));
+        std::println(this->p_file, "enum class {} : {};", declaration_a.name, get_field_value_type(this->reg.width));
     }
     else
     {
@@ -113,7 +113,7 @@ void CodeEmitter::emit(const Register& register_a, const type::Declaration& decl
         std::println(this->p_file, "{{");
         // TODO: not safe!
         std::size_t i = 0u;
-        std::uint32_t w = register_a.width;
+        std::uint32_t w = this->reg.width;
         while (0u != w)
         {
             std::println(this->p_file, "std::uint32_t _{0};", i);
@@ -122,9 +122,25 @@ void CodeEmitter::emit(const Register& register_a, const type::Declaration& decl
         }
         std::println(this->p_file, "}};");
     }
-
 }
-void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& declaration_a)
+void CodeEmitter::emit(const alias::Flag& flag_a)
+{
+    std::println(
+        this->p_file, "constexpr auto {0} = {1}::{2}::{3}::{4};", flag_a.target, this->full_namespace, this->peripheral.name, this->reg.name, flag_a.name);
+}
+void CodeEmitter::emit(const alias::Enum& enum_a)
+{
+    std::println(this->p_file,
+                 "constexpr auto {0} = {1}::{2}::{3}::{4}::{5};",
+                 enum_a.target,
+                 this->full_namespace,
+                 this->peripheral.name,
+                 this->reg.name,
+                 enum_a.name,
+                 enum_a.field);
+}
+
+void CodeEmitter::emit(const bitfield::Declaration& declaration_a)
 {
     assert(nullptr != this->p_file);
 
@@ -133,7 +149,7 @@ void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& 
     std::println(this->p_file, "{{");
     if (Access::write == declaration_a.access || (Access::read | Access::write) == declaration_a.access)
     {
-        std::println(this->p_file, "{0}({1} value_a)", declaration_a.name, get_register_value_type(register_a.width));
+        std::println(this->p_file, "{0}({1} value_a)", declaration_a.name, get_register_value_type(this->reg.width));
         std::println(this->p_file, ": value(value_a & 0x{0:X}u)", get_bitmask(declaration_a.width));
         std::println(this->p_file, "{{");
         std::println(this->p_file, "}}");
@@ -142,14 +158,14 @@ void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& 
     std::println(this->p_file, "operator {0}Data() const", to_string(declaration_a.access));
     std::println(this->p_file, "{{");
 
-    if (register_a.width <= 4u)
+    if (this->reg.width <= 4u)
     {
         std::println(p_file, "return static_cast<{0}Data>(this->value << {1}u);", to_string(declaration_a.access), declaration_a.offset);
     }
     else
     {
         const std::uint32_t idx = declaration_a.offset / 32u;
-        const std::uint32_t count = register_a.width / 4u;
+        const std::uint32_t count = this->reg.width / 4u;
 
         std::println(this->p_file, "return {0}Data{{", to_string(declaration_a.access));
 
@@ -171,17 +187,17 @@ void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& 
     std::println(this->p_file, "}}");
 
     std::println(this->p_file, "private:");
-    std::println(this->p_file, "{0} value;", get_register_value_type(register_a.width));
-    std::println(this->p_file, "friend {0};", register_a.name);
+    std::println(this->p_file, "{0} value;", get_register_value_type(this->reg.width));
+    std::println(this->p_file, "friend {0};", this->reg.name);
     std::println(this->p_file, "}};");
 }
-void CodeEmitter::emit(const Register& register_a, const flags::Declaration& declaration_a)
+void CodeEmitter::emit(const flags::Declaration& declaration_a)
 {
     assert(nullptr != this->p_file);
 
-    std::println(this->p_file, "enum class {0}Flag : {1}", to_string(declaration_a.access), get_field_value_type(register_a.width));
+    std::println(this->p_file, "enum class {0}Flag : {1}", to_string(declaration_a.access), get_field_value_type(this->reg.width));
     std::println(this->p_file, "{{");
-    const std::string_view value_literal = register_a.width <= 4u ? "u" : "ull";
+    const std::string_view value_literal = this->reg.width <= 4u ? "u" : "ull";
     for (const auto& field : declaration_a.fields)
     {
         std::println(p_file,
@@ -195,12 +211,12 @@ void CodeEmitter::emit(const Register& register_a, const flags::Declaration& dec
     std::println(this->p_file, "}};");
     std::println(this->p_file, "using enum {0}Flag;", to_string(declaration_a.access));
 }
-void CodeEmitter::emit(const Register& register_a, const enums::Declaration& declaration_a)
+void CodeEmitter::emit(const enums::Declaration& declaration_a)
 {
     std::println(this->p_file, "// {0}", declaration_a.description);
-    std::println(this->p_file, "enum class {0} : {1}", declaration_a.name, get_field_value_type(register_a.width));
+    std::println(this->p_file, "enum class {0} : {1}", declaration_a.name, get_field_value_type(this->reg.width));
     std::println(this->p_file, "{{");
-    const std::string_view value_literal = register_a.width <= 4u ? "u" : "ull";
+    const std::string_view value_literal = this->reg.width <= 4u ? "u" : "ull";
     for (const auto& field : declaration_a.fields)
     {
         std::println(p_file,

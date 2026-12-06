@@ -38,8 +38,8 @@ struct UniversalDeviceDescriptor
                 {
                     struct Name
                     {
-                        std::string_view default_;
-                        std::string_view macro;
+                        std::string_view primary;
+                        std::string_view alias;
 
                         Name() = default;
                         Name(const xjson::Document::Object& node_a);
@@ -48,8 +48,8 @@ struct UniversalDeviceDescriptor
                     {
                         struct Name
                         {
-                            std::string_view default_;
-                            std::string_view macro;
+                            std::string_view primary;
+                            std::string_view alias;
 
                             Name() = default;
                             Name(const xjson::Document::Object& node_a);
@@ -76,7 +76,7 @@ struct UniversalDeviceDescriptor
 
                     operator bool() const
                     {
-                        return false == this->name.default_.empty();
+                        return false == this->name.primary.empty();
                     }
                 };
 
@@ -116,8 +116,8 @@ struct UniversalDeviceDescriptor
                         {
                             struct Name
                             {
-                                std::string_view default_;
-                                std::string_view macro;
+                                std::string_view primary;
+                                std::string_view alias;
 
                                 Name() = default;
                                 Name(const xjson::Document::Object& node_a);
@@ -197,13 +197,13 @@ struct UniversalDeviceDescriptor
             {
                 struct Name
                 {
-                    std::string_view default_;
-                    std::string_view macro;
+                    std::string_view primary;
+                    std::string_view alias;
 
                     Name() = default;
                     Name(const xjson::Document::Object& node_a)
-                        : default_(node_a.get<xjson::Document::Value>("default"))
-                        , macro(node_a.get<xjson::Document::Value>("macro"))
+                        : primary(node_a.get<xjson::Document::Value>("primary"))
+                        , alias(node_a.get<xjson::Document::Value>("alias"))
                     {
                     }
                 };
@@ -212,13 +212,13 @@ struct UniversalDeviceDescriptor
                 {
                     struct Name
                     {
-                        std::string_view default_;
-                        std::string_view macro;
+                        std::string_view primary;
+                        std::string_view alias;
 
                         Name() = default;
                         Name(const xjson::Document::Object& node_a)
-                            : default_(node_a.get<xjson::Document::Value>("default"))
-                            , macro(node_a.get<xjson::Document::Value>("macro"))
+                            : primary(node_a.get<xjson::Document::Value>("primary"))
+                            , alias(node_a.get<xjson::Document::Value>("alias"))
                         {
                         }
                     };
@@ -357,14 +357,14 @@ constexpr auto operator|(UniversalDeviceDescriptor::Access left_a, UniversalDevi
 }
 
 UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Name::Name(const xjson::Document::Object& node_a)
-    : default_(node_a.get<xjson::Document::Value>("default"))
-    , macro(node_a.get<xjson::Document::Value>("macro"))
+    : primary(node_a.get<xjson::Document::Value>("primary"))
+    , alias(node_a.get<xjson::Document::Value>("alias"))
 {
 }
 
 UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Enum::Name::Name(const xjson::Document::Object& node_a)
-    : default_(node_a.get<xjson::Document::Value>("default"))
-    , macro(node_a.get<xjson::Document::Value>("macro"))
+    : primary(node_a.get<xjson::Document::Value>("primary"))
+    , alias(node_a.get<xjson::Document::Value>("alias"))
 {
 }
 
@@ -413,8 +413,8 @@ UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Field(const xjson::
 }
 
 UniversalDeviceDescriptor::Bus::Peripheral::Register::Looped::Indexer::Item::Name::Name(const xjson::Document::Object& node_a)
-    : default_(node_a.get<xjson::Document::Value>("default"))
-    , macro(node_a.get<xjson::Document::Value>("macro"))
+    : primary(node_a.get<xjson::Document::Value>("primary"))
+    , alias(node_a.get<xjson::Document::Value>("alias"))
 {
 }
 

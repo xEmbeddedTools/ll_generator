@@ -36,6 +36,25 @@ public:
             std::string_view name;
         };
     };
+    struct alias // non_constructible
+    {
+        struct Flag
+        {
+            std::string_view target;
+            std::string_view name;
+        };
+        struct Enum
+        {
+           std::string_view target;
+           std::string_view name;
+           std::string_view field;
+
+        };
+        struct Bitfield
+        {
+            //std::string_view target;
+        };
+    };
     struct bitfield // non_constructible
     {
         struct Declaration
@@ -81,24 +100,47 @@ public:
         };
     };
 
+    struct Perihperal
+    {
+        std::string_view name;
+    };
     struct Register
     {
         std::string_view name;
         std::size_t width;
     };
 
-    CodeEmitter(FILE* p_file_a)
+    CodeEmitter(FILE* p_file_a, std::string_view namespace_a)
         : p_file(p_file_a)
+        , full_namespace(namespace_a)
     {
     }
 
-    void emit(const Register& register_a, const type::Declaration& declaration_a);
-    void emit(const Register& register_a, const bitfield::Declaration& declaration_a);
-    void emit(const Register& register_a, const flags::Declaration& declaration_a);
-    void emit(const Register& register_a, const enums::Declaration& declaration_a);
+    void set_active(const Perihperal& peripheral_a)
+    {
+        this->peripheral = peripheral_a;
+    }
+    void set_active(const Register& register_a)
+    {
+        this->reg = register_a;
+    }
+
+    void emit(const type::Declaration& declaration_a);
+    void emit(const alias::Flag& flag_a);
+    void emit(const alias::Enum& enum_a);
+    void emit(const alias::Bitfield& flag_a);
+    void emit(const bitfield::Declaration& declaration_a);
+    void emit(const flags::Declaration& declaration_a);
+    void emit(const enums::Declaration& declaration_a);
 
 private:
     FILE* p_file;
+
+    std::string_view full_namespace;
+
+    Perihperal peripheral;
+    Register reg;
+
 };
 
 constexpr auto operator|(CodeEmitter::Access left_a, CodeEmitter::Access right_a)
