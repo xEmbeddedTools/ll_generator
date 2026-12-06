@@ -101,7 +101,7 @@ std::string_view to_string(CodeEmitter::Access access_a)
 PeripheralContext::PeripheralContext(CodeEmitter* p_owner_a, std::string_view name_a)
     : p_owner(p_owner_a)
 {
-    this->p_owner->peripheral = CodeEmitter::Perihperal { .name = name_a };
+    this->p_owner->peripheral = CodeEmitter::Peripheral { .name = name_a };
 }
 PeripheralContext::~PeripheralContext()
 {
@@ -173,7 +173,7 @@ void CodeEmitter::emit(const alias::Enum& enum_a)
                  this->full_namespace,
                  this->peripheral.name,
                  this->reg.name,
-                 enum_a.source,
+                 enum_a.owner,
                  enum_a.field);
 }
 void CodeEmitter::emit(const alias::Bitfield& bitfield_a)

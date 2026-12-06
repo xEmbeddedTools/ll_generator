@@ -82,7 +82,7 @@ public:
         struct Enum
         {
             std::string_view alias;
-            std::string_view source;
+            std::string_view owner;
             std::string_view field;
         };
         struct Bitfield
@@ -141,7 +141,7 @@ public:
         };
     };
 
-    struct Perihperal
+    struct Peripheral
     {
         std::string_view name = "";
     };
@@ -157,7 +157,7 @@ public:
     {
     }
 
-    [[nodiscard]] PeripheralContext enter(const Perihperal& peripheral_a)
+    [[nodiscard]] PeripheralContext enter(const Peripheral& peripheral_a)
     {
         return { this, peripheral_a.name };
     }
@@ -180,7 +180,7 @@ private:
 
     std::string_view full_namespace;
 
-    Perihperal peripheral;
+    Peripheral peripheral;
     Register reg;
 
     friend PeripheralContext;

@@ -762,7 +762,7 @@ int main(int argc, char* argv[])
 
         for (const auto& peripheral : bus.peripherals)
         {
-            auto peripheral_context = code_emitter.enter(CodeEmitter::Perihperal { .name = peripheral.name });
+            auto peripheral_context = code_emitter.enter(CodeEmitter::Peripheral { .name = peripheral.name });
             std::println(stdout, " - generating {0}", peripheral.name);
 
             std::println(p_file, "// {}", peripheral.description);
@@ -2950,7 +2950,7 @@ int main(int argc, char* argv[])
     {
         for (const auto& peripheral : bus.peripherals)
         {
-            auto peripheral_context = code_emitter.enter(CodeEmitter::Perihperal { .name = peripheral.name });
+            auto peripheral_context = code_emitter.enter(CodeEmitter::Peripheral { .name = peripheral.name });
             std::println(p_file, "// {0}", peripheral.name);
 
             for (const auto& instance : peripheral.instances)
@@ -2989,21 +2989,21 @@ int main(int argc, char* argv[])
                 {
                     for (const auto& field : en.enums)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .source = en.name.primary, .field = field.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary });
                     }
                 }
                 for (const auto& en : reg.linear.write_access.enums)
                 {
                     for (const auto& field : en.enums)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .source = en.name.primary, .field = field.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary });
                     }
                 }
                 for (const auto& en : reg.linear.read_write_access.enums)
                 {
                     for (const auto& field : en.enums)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .source = en.name.primary, .field = field.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary });
                     }
                 }
 
