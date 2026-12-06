@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <print>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // externals
@@ -77,22 +78,22 @@ std::string to_upper(std::string_view data_a)
     std::transform(data_a.begin(), data_a.end(), result.begin(), [](unsigned char c) { return std::toupper(c); });
     return result;
 }
-std::string get_access(UniversalDeviceDescriptor::Access access_a)
+CodeEmitter::Access get_access(UniversalDeviceDescriptor::Access access_a)
 {
     if (UniversalDeviceDescriptor::Access::read == access_a)
     {
-        return "ReadAccess";
+        return CodeEmitter::Access::read;
     }
     if (UniversalDeviceDescriptor::Access::write == access_a)
     {
-        return "WriteAccess";
+        return CodeEmitter::Access::write;
     }
     if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == access_a)
     {
-        return "ReadWriteAccess";
+        return CodeEmitter::Access::read | CodeEmitter::Access::write;
     }
 
-    return "";
+    std::unreachable();
 }
 std::uint32_t get_bitmask(std::uint32_t width_a)
 {
@@ -154,6 +155,24 @@ std::string get_storage_type_declaration(std::string_view name_a, std::size_t wi
 
         return ret;
     }
+}
+
+std::string_view to_string(UniversalDeviceDescriptor::Access access_a)
+{
+    if (access_a == UniversalDeviceDescriptor::Access::read)
+    {
+        return "ReadAccess";
+    }
+    if (access_a == UniversalDeviceDescriptor::Access::write)
+    {
+        return "WriteAccess";
+    }
+    if (access_a == (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write))
+    {
+        return "ReadWriteAccess";
+    }
+
+    std::unreachable();
 }
 
 bool validate_uud_file(const xjson::Document::Object& root_a)
@@ -340,6 +359,11 @@ bool validate_uud_file(const xjson::Document::Object& root_a)
                                     return false;
                                 }
 
+                                if (access != "ro" && access != "wo" && access != "rw")
+                                {
+                                    return false;
+                                }
+
                                 if (true == enums)
                                 {
                                     for (std::size_t enum_index = 0u; enum_index < enums.elements_count; enum_index++)
@@ -384,6 +408,11 @@ bool validate_uud_file(const xjson::Document::Object& root_a)
                             const auto enums = looped.get<xjson::Document::Array>("enums");
 
                             if (false == width || false == offset || false == count || false == access || false == enums)
+                            {
+                                return false;
+                            }
+
+                            if (access != "ro" && access != "wo" && access != "rw")
                             {
                                 return false;
                             }
@@ -450,9 +479,22 @@ std::vector<CodeEmitter::flags::Declaration::Field> convert(const std::vector<Un
     std::vector<CodeEmitter::flags::Declaration::Field> ret;
     ret.reserve(fields_a.size());
 
-    for (const auto field : fields_a)
+    for (const auto& field : fields_a)
     {
         ret.push_back({ .name = field.name.default_, .description = field.description, .offset = field.offset });
+    }
+
+    return ret;
+}
+
+std::vector<CodeEmitter::enums::Declaration::Field> convert(const std::vector<UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Enum>& fields_a)
+{
+    std::vector<CodeEmitter::enums::Declaration::Field> ret;
+    ret.reserve(fields_a.size());
+
+    for (const auto& field : fields_a)
+    {
+        ret.push_back({ .name = field.name.default_, .description = field.description, .value = field.value });
     }
 
     return ret;
@@ -786,7 +828,7 @@ int main(int argc, char* argv[])
                         // looped flags
                         std::println(p_file,
                                      "enum class {0}Looped : {1}{2}",
-                                     get_access(reg.looped.access),
+                                     to_string(reg.looped.access),
                                      get_storage_type(reg.width),
                                      true == reg.looped.enums.empty() ? ";" : "");
                         if (false == reg.looped.enums.empty())
@@ -799,7 +841,7 @@ int main(int argc, char* argv[])
                             std::println(p_file, "}};");
                         }
 
-                        std::println(p_file, "using enum {0}Looped;", get_access(reg.looped.access));
+                        std::println(p_file, "using enum {0}Looped;", to_string(reg.looped.access));
 
                         // (1)
                         if (false == reg.linear.read_access.is_empty() || false == reg.linear.write_access.is_empty() ||
@@ -809,18 +851,9 @@ int main(int argc, char* argv[])
                             {
                                 if (false == reg.linear.read_access.flags.empty())
                                 {
-                                    std::println(p_file, "enum class ReadAccessFlag : {}", get_storage_type(reg.width));
-                                    std::println(p_file, "{{");
-                                    for (const auto& field : reg.linear.read_access.flags)
-                                    {
-                                        std::println(p_file,
-                                                     "{0} = 0x1u << {1}u{2}",
-                                                     field.name.default_,
-                                                     field.offset,
-                                                     &field != &(reg.linear.read_access.flags.back()) ? "," : "");
-                                    }
-                                    std::println(p_file, "}};");
-                                    std::println(p_file, "using enum ReadAccessFlag;");
+                                    code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                      CodeEmitter::flags::Declaration { .access = CodeEmitter::Access::read,
+                                                                                        .fields = convert(reg.linear.read_access.flags) });
                                 }
                                 if (false == reg.linear.read_access.enums.empty())
                                 {
@@ -837,18 +870,9 @@ int main(int argc, char* argv[])
                             {
                                 if (false == reg.linear.write_access.flags.empty())
                                 {
-                                    std::println(p_file, "enum class WriteAccessFlag : {}", get_storage_type(reg.width));
-                                    std::println(p_file, "{{");
-                                    for (const auto& field : reg.linear.write_access.flags)
-                                    {
-                                        std::println(p_file,
-                                                     "{0} = 0x1u << {1}u{2}",
-                                                     field.name.default_,
-                                                     field.offset,
-                                                     &field != &(reg.linear.write_access.flags.back()) ? "," : "");
-                                    }
-                                    std::println(p_file, "}};");
-                                    std::println(p_file, "using enum WriteAccessFlag;");
+                                    code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                      CodeEmitter::flags::Declaration { .access = CodeEmitter::Access::write,
+                                                                                        .fields = convert(reg.linear.write_access.flags) });
                                 }
                                 if (false == reg.linear.write_access.enums.empty())
                                 {
@@ -865,37 +889,20 @@ int main(int argc, char* argv[])
                             {
                                 if (false == reg.linear.read_write_access.flags.empty())
                                 {
-                                    std::println(p_file, "enum class ReadWriteAccessFlag : {}", get_storage_type(reg.width));
-                                    std::println(p_file, "{{");
-                                    for (const auto& field : reg.linear.read_write_access.flags)
-                                    {
-                                        std::println(p_file,
-                                                     "{0} = 0x1u << {1}u{2}",
-                                                     field.name.default_,
-                                                     field.offset,
-                                                     &field != &(reg.linear.read_write_access.flags.back()) ? "," : "");
-                                    }
-                                    std::println(p_file, "}};");
-
-                                    std::println(p_file, "using enum ReadWriteAccessFlag;");
+                                    code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                      CodeEmitter::flags::Declaration { .access = CodeEmitter::Access::read | CodeEmitter::Access::write,
+                                                                                        .fields = convert(reg.linear.read_write_access.flags) });
                                 }
                                 if (false == reg.linear.read_write_access.enums.empty())
                                 {
                                     for (const auto& en : reg.linear.read_write_access.enums)
                                     {
-                                        std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(reg.width));
-                                        std::println(p_file, "{{");
-                                        for (const auto& field : en.enums)
-                                        {
-                                            std::println(p_file,
-                                                         "{0} = {1}u << {2}u{3} // {4}",
-                                                         field.name.default_,
-                                                         field.value,
-                                                         en.offset,
-                                                         &field != &(en.enums.back()) ? "," : "",
-                                                         field.description);
-                                        }
-                                        std::println(p_file, "}};");
+                                        code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                          CodeEmitter::enums::Declaration { .name = en.name.default_,
+                                                                                            .description = en.description,
+                                                                                            .access = CodeEmitter::Access::read | CodeEmitter::Access::write,
+                                                                                            .offset = en.offset,
+                                                                                            .fields = convert(en.enums) });
                                     }
                                 }
                                 if (false == reg.linear.read_write_access.bitfields.empty())
@@ -946,7 +953,7 @@ int main(int argc, char* argv[])
                         std::println(p_file, "return this->v;");
                         std::println(p_file, "}}");
 
-                        std::println(p_file, "{0}({1}Looped flag_a)", reg.name, get_access(reg.looped.access));
+                        std::println(p_file, "{0}({1}Looped flag_a)", reg.name, to_string(reg.looped.access));
                         std::println(p_file, ": v(static_cast<{0}>(flag_a))", get_storage_type(reg.width));
                         std::println(p_file, "{{");
                         std::println(p_file, "}}");
@@ -1026,7 +1033,7 @@ int main(int argc, char* argv[])
                             std::println(p_file,
                                          "return static_cast<{6}::{0}{5}{1}{4}>(((*p_r) >> (p_this->index * {2}u)) & 0x{3:X}u);",
                                          reg.name,
-                                         false == reg.linear.is_empty() ? get_access(reg.looped.access) : "",
+                                         false == reg.linear.is_empty() ? to_string(reg.looped.access) : "",
                                          reg.looped.width,
                                          get_bitmask(reg.looped.width),
                                          false == reg.linear.is_empty() ? "Looped" : "",
@@ -1290,21 +1297,21 @@ int main(int argc, char* argv[])
                         std::println(p_file, "}};");
 
                         // looped flags
-                        std::println(p_file, "enum class {0}Looped : {1}", get_access(reg.looped.access), get_storage_type(reg.width));
+                        std::println(p_file, "enum class {0}Looped : {1}", to_string(reg.looped.access), get_storage_type(reg.width));
                         std::println(p_file, "{{");
                         for (const auto& field : reg.looped.enums)
                         {
                             std::println(p_file, "{0} = {1}u{2}", field.name.default_, field.value, &field != &(reg.looped.enums.back()) ? "," : "");
                         }
                         std::println(p_file, "}};");
-                        std::println(p_file, "using enum {0}Looped;", get_access(reg.looped.access));
+                        std::println(p_file, "using enum {0}Looped;", to_string(reg.looped.access));
 
                         std::println(p_file, "struct Indexed");
                         std::println(p_file, "{{");
                         if (UniversalDeviceDescriptor::Access::write == reg.looped.access ||
                             (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access)
                         {
-                            std::println(p_file, "Indexed operator = ({0}Looped data_a)", get_access(reg.looped.access));
+                            std::println(p_file, "Indexed operator = ({0}Looped data_a)", to_string(reg.looped.access));
                             std::println(p_file, "{{");
                             std::println(p_file, "volatile auto* p_r = p_parent->get_ptr();");
                             if (reg.width <= 4u)
@@ -1326,14 +1333,14 @@ int main(int argc, char* argv[])
                             std::println(p_file, "return *this;");
                             std::println(p_file, "}}");
                         }
-                        std::println(p_file, "operator {0}Looped()", get_access(reg.looped.access));
+                        std::println(p_file, "operator {0}Looped()", to_string(reg.looped.access));
                         std::println(p_file, "{{");
                         std::println(p_file, "volatile auto* p_r = p_parent->get_ptr();");
                         std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
                         std::println(p_file, "const std::size_t shift = ((this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
                         std::println(p_file,
                                      "return static_cast<{0}Looped>((p_arr[(this->index * {1}u) / {2}u] >> shift) & 0x{3:X}u);",
-                                     get_access(reg.looped.access),
+                                     to_string(reg.looped.access),
                                      reg.looped.width,
                                      32u - (32u % reg.looped.width),
                                      get_bitmask(reg.looped.width));
@@ -1365,26 +1372,18 @@ int main(int argc, char* argv[])
                             {
                                 code_emitter.emit(
                                     CodeEmitter::Register { .name = reg.name, .width = reg.width },
-                                    CodeEmitter::flags::Declaration { .access = "ReadAccess", .fields = convert(reg.linear.read_access.flags) });
+                                    CodeEmitter::flags::Declaration { .access = CodeEmitter::Access::read, .fields = convert(reg.linear.read_access.flags) });
                             }
                             if (false == reg.linear.read_access.enums.empty())
                             {
                                 for (const auto& en : reg.linear.read_access.enums)
                                 {
-                                    std::println(p_file, "// {0}", en.description);
-                                    std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(en.width));
-                                    std::println(p_file, "{{");
-                                    for (const auto& field : en.enums)
-                                    {
-                                        std::println(p_file,
-                                                     "{0} = {1}u << {2}u{3} // {4}",
-                                                     field.name.default_,
-                                                     field.value,
-                                                     en.offset,
-                                                     &field != &(en.enums.back()) ? "," : "",
-                                                     field.description);
-                                    }
-                                    std::println(p_file, "}};");
+                                    code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                      CodeEmitter::enums::Declaration { .name = en.name.default_,
+                                                                                        .description = en.description,
+                                                                                        .access = CodeEmitter::Access::read,
+                                                                                        .offset = en.offset,
+                                                                                        .fields = convert(en.enums) });
                                 }
                             }
                             if (false == reg.linear.read_access.bitfields.empty())
@@ -1406,26 +1405,18 @@ int main(int argc, char* argv[])
                             {
                                 code_emitter.emit(
                                     CodeEmitter::Register { .name = reg.name, .width = reg.width },
-                                    CodeEmitter::flags::Declaration { .access = "WriteAccess", .fields = convert(reg.linear.write_access.flags) });
+                                    CodeEmitter::flags::Declaration { .access = CodeEmitter::Access::write, .fields = convert(reg.linear.write_access.flags) });
                             }
                             if (false == reg.linear.write_access.enums.empty())
                             {
                                 for (const auto& en : reg.linear.write_access.enums)
                                 {
-                                    std::println(p_file, "// {0}", en.description);
-                                    std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(en.width));
-                                    std::println(p_file, "{{");
-                                    for (const auto& field : en.enums)
-                                    {
-                                        std::println(p_file,
-                                                     "{0} = {1}u << {2}u{3} // {4}",
-                                                     field.name.default_,
-                                                     field.value,
-                                                     en.offset,
-                                                     &field != &(en.enums.back()) ? "," : "",
-                                                     field.description);
-                                    }
-                                    std::println(p_file, "}};");
+                                    code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                      CodeEmitter::enums::Declaration { .name = en.name.default_,
+                                                                                        .description = en.description,
+                                                                                        .access = CodeEmitter::Access::write,
+                                                                                        .offset = en.offset,
+                                                                                        .fields = convert(en.enums) });
                                 }
                             }
                             if (false == reg.linear.write_access.bitfields.empty())
@@ -1445,29 +1436,21 @@ int main(int argc, char* argv[])
                         {
                             if (false == reg.linear.read_write_access.flags.empty())
                             {
-                                code_emitter.emit(
-                                    CodeEmitter::Register { .name = reg.name, .width = reg.width },
-                                    CodeEmitter::flags::Declaration { .access = "ReadWriteAccess", .fields = convert(reg.linear.read_write_access.flags) });
+                                code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                  CodeEmitter::flags::Declaration { .access = CodeEmitter::Access::read | CodeEmitter::Access::write,
+                                                                                    .fields = convert(reg.linear.read_write_access.flags) });
                             }
 
                             if (false == reg.linear.read_write_access.enums.empty())
                             {
                                 for (const auto& en : reg.linear.read_write_access.enums)
                                 {
-                                    std::println(p_file, "// {0}", en.description);
-                                    std::println(p_file, "enum class {0} : {1}", en.name.default_, get_storage_type(reg.width));
-                                    std::println(p_file, "{{");
-                                    for (const auto& field : en.enums)
-                                    {
-                                        std::println(p_file,
-                                                     "{0} = {1}u << {2}u{3} // {4}",
-                                                     field.name.default_,
-                                                     field.value,
-                                                     en.offset,
-                                                     &field != &(en.enums.back()) ? "," : "",
-                                                     field.description);
-                                    }
-                                    std::println(p_file, "}};");
+                                    code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                                      CodeEmitter::enums::Declaration { .name = en.name.default_,
+                                                                                        .description = en.description,
+                                                                                        .access = CodeEmitter::Access::read | CodeEmitter::Access::write,
+                                                                                        .offset = en.offset,
+                                                                                        .fields = convert(en.enums) });
                                 }
                             }
                         }
@@ -2600,10 +2583,10 @@ int main(int argc, char* argv[])
                                          peripheral_namespace,
                                          peripheral.name,
                                          reg.name,
-                                         get_access(reg.looped.access),
+                                         to_string(reg.looped.access),
                                          reg.looped.indexer.name);
                             std::println(p_file, "{{");
-                            std::println(p_file, "{0}::{1}::{2}::{3}Data ret", peripheral_namespace, peripheral.name, reg.name, get_access(reg.looped.access));
+                            std::println(p_file, "{0}::{1}::{2}::{3}Data ret", peripheral_namespace, peripheral.name, reg.name, to_string(reg.looped.access));
                             std::println(p_file, "{{");
 
                             for (std::size_t w = 0u; w < reg.width; w += 4u)
@@ -2640,7 +2623,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 std::println(p_file, "{{");
                                 std::println(p_file,
@@ -2648,7 +2631,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 if (reg.width <= 4u)
                                 {
@@ -2688,7 +2671,7 @@ int main(int argc, char* argv[])
                                                  peripheral_namespace,
                                                  peripheral.name,
                                                  reg.name,
-                                                 get_access(reg.looped.access),
+                                                 to_string(reg.looped.access),
                                                  instance.name.default_,
                                                  reg.looped.width);
                                 }
@@ -2701,7 +2684,7 @@ int main(int argc, char* argv[])
                                                  peripheral_namespace,
                                                  peripheral.name,
                                                  reg.name,
-                                                 get_access(reg.looped.access),
+                                                 to_string(reg.looped.access),
                                                  instance.name.default_);
                                 }
                                 std::println(p_file, "}}");
@@ -2712,7 +2695,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 std::println(p_file, "{{");
                                 std::println(p_file,
@@ -2720,7 +2703,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 std::println(
                                     p_file,
@@ -2728,7 +2711,7 @@ int main(int argc, char* argv[])
                                     peripheral_namespace,
                                     peripheral.name,
                                     reg.name,
-                                    get_access(reg.looped.access),
+                                    to_string(reg.looped.access),
                                     instance.name.default_);
                                 std::println(p_file, "}}");
                             }
@@ -2739,7 +2722,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 std::println(p_file, "{{");
                                 std::println(p_file,
@@ -2747,7 +2730,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 if (reg.width <= 4u)
                                 {
@@ -2787,7 +2770,7 @@ int main(int argc, char* argv[])
                                                  peripheral_namespace,
                                                  peripheral.name,
                                                  reg.name,
-                                                 get_access(reg.looped.access),
+                                                 to_string(reg.looped.access),
                                                  instance.name.default_,
                                                  reg.looped.width);
                                 }
@@ -2800,7 +2783,7 @@ int main(int argc, char* argv[])
                                                  peripheral_namespace,
                                                  peripheral.name,
                                                  reg.name,
-                                                 get_access(reg.looped.access),
+                                                 to_string(reg.looped.access),
                                                  instance.name.default_);
                                 }
 
@@ -2813,7 +2796,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 std::println(p_file, "{{");
                                 std::println(p_file,
@@ -2821,7 +2804,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 if (reg.width <= 4u)
                                 {
@@ -2862,7 +2845,7 @@ int main(int argc, char* argv[])
                                                  peripheral_namespace,
                                                  peripheral.name,
                                                  reg.name,
-                                                 get_access(reg.looped.access),
+                                                 to_string(reg.looped.access),
                                                  instance.name.default_,
                                                  reg.looped.width);
                                 }
@@ -2873,7 +2856,7 @@ int main(int argc, char* argv[])
                                                  peripheral_namespace,
                                                  peripheral.name,
                                                  reg.name,
-                                                 get_access(reg.looped.access),
+                                                 to_string(reg.looped.access),
                                                  instance.name.default_);
                                     std::println(p_file, "{{");
                                     for (std::size_t w = 0u; w < reg.width; w += 4u)
@@ -2899,7 +2882,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 std::println(p_file, "{{");
                                 if (reg.width <= 4u)
@@ -2909,7 +2892,7 @@ int main(int argc, char* argv[])
                                                  peripheral_namespace,
                                                  peripheral.name,
                                                  reg.name,
-                                                 get_access(reg.looped.access),
+                                                 to_string(reg.looped.access),
                                                  instance.name.default_);
                                     std::println(p_file,
                                                  "return static_cast<{0}::{1}::Object<{0}::{1}::{4}>::{2}::{3}Data>(static_cast<UT>(left_a) & "
@@ -2917,7 +2900,7 @@ int main(int argc, char* argv[])
                                                  peripheral_namespace,
                                                  peripheral.name,
                                                  reg.name,
-                                                 get_access(reg.looped.access),
+                                                 to_string(reg.looped.access),
                                                  instance.name.default_);
                                 }
                                 else
@@ -2927,7 +2910,7 @@ int main(int argc, char* argv[])
                                                  peripheral_namespace,
                                                  peripheral.name,
                                                  reg.name,
-                                                 get_access(reg.looped.access),
+                                                 to_string(reg.looped.access),
                                                  instance.name.default_);
 
                                     for (std::size_t w = 0u; w < reg.width; w += 4u)
@@ -2946,7 +2929,7 @@ int main(int argc, char* argv[])
                                          peripheral_namespace,
                                          peripheral.name,
                                          reg.name,
-                                         get_access(reg.looped.access),
+                                         to_string(reg.looped.access),
                                          instance.name.default_);
                             std::println(p_file, "{{");
                             if (reg.width <= 4u)
@@ -2956,7 +2939,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
                                 std::println(
                                     p_file,
@@ -2964,7 +2947,7 @@ int main(int argc, char* argv[])
                                     peripheral_namespace,
                                     peripheral.name,
                                     reg.name,
-                                    get_access(reg.looped.access),
+                                    to_string(reg.looped.access),
                                     instance.name.default_);
                             }
                             else
@@ -2974,7 +2957,7 @@ int main(int argc, char* argv[])
                                              peripheral_namespace,
                                              peripheral.name,
                                              reg.name,
-                                             get_access(reg.looped.access),
+                                             to_string(reg.looped.access),
                                              instance.name.default_);
 
                                 for (std::size_t w = 0u; w < reg.width; w += 4u)

@@ -14,14 +14,27 @@
 // limitations under the License.
 
 // std
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 class CodeEmitter
 {
 public:
+    enum class Access : std::uint32_t
+    {
+        read = 0x1u,
+        write = 0x2u
+    };
+    struct type // non_constructible
+    {
+        struct Declaration
+        {
+        };
+    };
     struct bitfield // non_constructible
     {
         struct Declaration
@@ -30,7 +43,7 @@ public:
             std::string_view description;
             std::size_t width;
             std::size_t offset;
-            std::string_view access;
+            Access access;
         };
     };
     struct flags // non_constructible
@@ -44,7 +57,25 @@ public:
                 std::size_t offset;
             };
 
-            std::string_view access;
+            Access access;
+            std::vector<Field> fields;
+        };
+    };
+    struct enums // non_constructible
+    {
+        struct Declaration
+        {
+            struct Field
+            {
+                std::string_view name;
+                std::string_view description;
+                std::size_t value;
+            };
+
+            std::string_view name;
+            std::string_view description;
+            Access access;
+            std::size_t offset;
             std::vector<Field> fields;
         };
     };
@@ -60,9 +91,17 @@ public:
     {
     }
 
+    void emit(const Register& register_a, const type::Declaration& declaration_a);
     void emit(const Register& register_a, const bitfield::Declaration& declaration_a);
     void emit(const Register& register_a, const flags::Declaration& declaration_a);
+    void emit(const Register& register_a, const enums::Declaration& declaration_a);
 
 private:
     FILE* p_file;
 };
+
+constexpr auto operator|(CodeEmitter::Access left_a, CodeEmitter::Access right_a)
+{
+    using UT = std::underlying_type_t<CodeEmitter::Access>;
+    return static_cast<CodeEmitter::Access>(static_cast<UT>(left_a) | static_cast<UT>(right_a));
+}
