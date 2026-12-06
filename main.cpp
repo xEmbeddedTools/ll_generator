@@ -133,30 +133,6 @@ std::string_view get_storage_type(std::size_t width_a)
     return "";
 }
 
-std::string get_storage_type_declaration(std::string_view name_a, std::size_t width_a)
-{
-    if (width_a <= 4u)
-    {
-        return std::format("enum class {} : {};", name_a, get_storage_type(width_a));
-    }
-    else
-    {
-        std::string ret;
-        std::format_to(std::back_inserter(ret), "struct {}", name_a);
-        std::format_to(std::back_inserter(ret), "{{");
-        std::size_t i = 0u;
-        while (0u != width_a)
-        {
-            std::format_to(std::back_inserter(ret), "std::uint32_t _{0};", i);
-            width_a -= 4u;
-            i++;
-        }
-        std::format_to(std::back_inserter(ret), "}};");
-
-        return ret;
-    }
-}
-
 std::string_view to_string(UniversalDeviceDescriptor::Access access_a)
 {
     if (access_a == UniversalDeviceDescriptor::Access::read)
@@ -935,15 +911,18 @@ int main(int argc, char* argv[])
 
                         if (false == reg.linear.write_access.is_empty())
                         {
-                            std::println(p_file, "{0}", get_storage_type_declaration("WriteAccessData", reg.width));
+                            code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                              CodeEmitter::type::Declaration { .name = "WriteAccessData" });
                         }
                         if (false == reg.linear.read_access.is_empty())
                         {
-                            std::println(p_file, "{0}", get_storage_type_declaration("ReadAccessData", reg.width));
+                            code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                              CodeEmitter::type::Declaration { .name = "ReadAccessData" });
                         }
                         if (false == reg.linear.read_write_access.is_empty())
                         {
-                            std::println(p_file, "{0}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
+                            code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                              CodeEmitter::type::Declaration { .name = "ReadWriteAccessData" });
                         }
 
                         std::print(p_file, "\n");
@@ -1100,16 +1079,19 @@ int main(int argc, char* argv[])
 
                     if (UniversalDeviceDescriptor::Access::write == reg.looped.access || false == reg.linear.write_access.is_empty())
                     {
-                        std::println(p_file, "{}", get_storage_type_declaration("WriteAccessData", reg.width));
+                        code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                          CodeEmitter::type::Declaration { .name = "WriteAccessData" });
                     }
                     if (UniversalDeviceDescriptor::Access::read == reg.looped.access || false == reg.linear.read_access.is_empty())
                     {
-                        std::println(p_file, "{}", get_storage_type_declaration("ReadAccessData", reg.width));
+                        code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                          CodeEmitter::type::Declaration { .name = "ReadAccessData" });
                     }
                     if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access ||
                         false == reg.linear.read_write_access.is_empty())
                     {
-                        std::println(p_file, "{}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
+                        code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                          CodeEmitter::type::Declaration { .name = "ReadWriteAccessData" });
                     }
 
                     std::print(p_file, "\n");
@@ -1262,7 +1244,7 @@ int main(int argc, char* argv[])
 
                     if (reg.width > 4u && true == reg.is_looped())
                     {
-                        std::println(p_file, "{}", get_storage_type_declaration("Data", reg.width));
+                        code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width }, CodeEmitter::type::Declaration { .name = "Data" });
                     }
 
                     if (reg.width <= 4u)
@@ -1270,18 +1252,21 @@ int main(int argc, char* argv[])
                         if (false == reg.linear.read_access.is_empty() ||
                             (true == reg.is_looped() && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                         {
-                            std::println(p_file, "{}", get_storage_type_declaration("ReadAccessData", reg.width));
+                            code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                              CodeEmitter::type::Declaration { .name = "ReadAccessData" });
                         }
                         if (false == reg.linear.write_access.is_empty() ||
                             (true == reg.is_looped() && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                         {
-                            std::println(p_file, "{}", get_storage_type_declaration("WriteAccessData", reg.width));
+                            code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                              CodeEmitter::type::Declaration { .name = "WriteAccessData" });
                         }
                         if (false == reg.linear.read_write_access.is_empty() ||
                             (true == reg.is_looped() &&
                              (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                         {
-                            std::println(p_file, "{}", get_storage_type_declaration("ReadWriteAccessData", reg.width));
+                            code_emitter.emit(CodeEmitter::Register { .name = reg.name, .width = reg.width },
+                                              CodeEmitter::type::Declaration { .name = "ReadWriteAccessData" });
                         }
                     }
 

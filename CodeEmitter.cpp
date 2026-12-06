@@ -101,6 +101,27 @@ std::string_view to_string(CodeEmitter::Access access_a)
 
 void CodeEmitter::emit(const Register& register_a, const type::Declaration& declaration_a)
 {
+    assert(nullptr != this->p_file);
+
+    if (register_a.width <= 4u)
+    {
+        std::println(this->p_file, "enum class {} : {};", declaration_a.name, get_field_value_type(register_a.width));
+    }
+    else
+    {
+        std::println(this->p_file, "struct {}", declaration_a.name);
+        std::println(this->p_file, "{{");
+        // TODO: not safe!
+        std::size_t i = 0u;
+        std::uint32_t w = register_a.width;
+        while (0u != w)
+        {
+            std::println(this->p_file, "std::uint32_t _{0};", i);
+            w -= 4u;
+            i++;
+        }
+        std::println(this->p_file, "}};");
+    }
 
 }
 void CodeEmitter::emit(const Register& register_a, const bitfield::Declaration& declaration_a)

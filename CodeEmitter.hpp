@@ -33,6 +33,7 @@ public:
     {
         struct Declaration
         {
+            std::string_view name;
         };
     };
     struct bitfield // non_constructible
