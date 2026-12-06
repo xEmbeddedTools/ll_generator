@@ -152,6 +152,25 @@ void CodeEmitter::emit(const type::Declaration& declaration_a)
         std::println(this->p_file, "}};");
     }
 }
+void CodeEmitter::emit(const trait::Declaration& declaration_a)
+{
+    if (declaration_a.access == Access::read)
+    {
+        std::println(p_file, "template<typename T> static constexpr bool is_read_access_field_v = false;");
+    }
+    else if (declaration_a.access == Access::write)
+    {
+        std::println(p_file, "template<typename T> static constexpr bool is_write_access_field_v = false;");
+    }
+    else if ((Access::read | Access::write) == declaration_a.access)
+    {
+        std::println(p_file, "template<typename T> static constexpr bool is_read_write_access_field_v = false;");
+    }
+    else
+    {
+        std::unreachable();
+    }
+}
 void CodeEmitter::emit(const alias::Flag& flag_a)
 {
     assert(nullptr != this->p_file);

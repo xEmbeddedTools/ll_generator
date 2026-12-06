@@ -72,6 +72,13 @@ public:
             std::string_view name;
         };
     };
+    struct trait // non_constructible
+    {
+        struct Declaration
+        {
+            Access access;
+        };
+    };
     struct alias // non_constructible
     {
         struct Flag
@@ -167,6 +174,7 @@ public:
     }
 
     void emit(const type::Declaration& declaration_a);
+    void emit(const trait::Declaration& declaration_a);
     void emit(const alias::Flag& flag_a);
     void emit(const alias::Enum& enum_a);
     void emit(const alias::Bitfield& flag_a);

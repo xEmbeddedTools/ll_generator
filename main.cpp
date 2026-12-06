@@ -895,15 +895,15 @@ int main(int argc, char* argv[])
 
                             if (false == reg.linear.write_access.is_empty())
                             {
-                                std::println(p_file, "template<typename T> static constexpr bool is_write_access_field_v = false;");
+                                code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::write });
                             }
                             if (false == reg.linear.read_access.is_empty())
                             {
-                                std::println(p_file, "template<typename T> static constexpr bool is_read_access_field_v = false;");
+                                code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::read });
                             }
                             if (false == reg.linear.read_write_access.is_empty())
                             {
-                                std::println(p_file, "template<typename T> static constexpr bool is_read_write_access_field_v = false;");
+                                code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::read | CodeEmitter::Access::write });
                             }
                         }
 
@@ -1610,16 +1610,16 @@ int main(int argc, char* argv[])
 
                     if (false == reg.linear.read_access.is_empty() || (true == reg.looped && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                     {
-                        std::println(p_file, "template<typename T> static constexpr bool is_read_access_field_v = false;");
+                        code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::read });
                     }
                     if (false == reg.linear.write_access.is_empty() || (true == reg.looped && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                     {
-                        std::println(p_file, "template<typename T> static constexpr bool is_write_access_field_v = false;");
+                        code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::write });
                     }
                     if (false == reg.linear.read_write_access.is_empty() ||
                         (true == reg.looped && (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                     {
-                        std::println(p_file, "template<typename T> static constexpr bool is_read_write_access_field_v = false;");
+                        code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::read | CodeEmitter::Access::write });
                     }
 
                     if (false == reg.linear.write_access.is_empty())
