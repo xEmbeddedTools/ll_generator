@@ -835,13 +835,25 @@ int main(int argc, char* argv[])
                                 }
                                 if (false == reg.linear.read_access.enums.empty())
                                 {
-                                    // TODO implement
-                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                    for (const auto& en : reg.linear.read_access.enums)
+                                    {
+                                        code_emitter.emit(CodeEmitter::enums::Declaration { .name = en.name.primary,
+                                                                                            .description = en.description,
+                                                                                            .access = CodeEmitter::Access::read,
+                                                                                            .offset = en.offset,
+                                                                                            .fields = convert(en.enums) });
+                                    }
                                 }
                                 if (false == reg.linear.read_access.bitfields.empty())
                                 {
-                                    // TODO implement
-                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                    for (const auto& bitfield : reg.linear.read_access.bitfields)
+                                    {
+                                        code_emitter.emit(CodeEmitter::bitfield::Declaration { .name = bitfield.name.primary,
+                                                                                               .description = bitfield.description,
+                                                                                               .width = bitfield.width,
+                                                                                               .offset = bitfield.offset,
+                                                                                               .access = get_access(bitfield.access) });
+                                    }
                                 }
                             }
                             if (false == reg.linear.write_access.is_empty())
@@ -853,13 +865,25 @@ int main(int argc, char* argv[])
                                 }
                                 if (false == reg.linear.write_access.enums.empty())
                                 {
-                                    // TODO implement
-                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                    for (const auto& en : reg.linear.write_access.enums)
+                                    {
+                                        code_emitter.emit(CodeEmitter::enums::Declaration { .name = en.name.primary,
+                                                                                            .description = en.description,
+                                                                                            .access = CodeEmitter::Access::write,
+                                                                                            .offset = en.offset,
+                                                                                            .fields = convert(en.enums) });
+                                    }
                                 }
                                 if (false == reg.linear.write_access.bitfields.empty())
                                 {
-                                    // TODO implement
-                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                    for (const auto& bitfield : reg.linear.write_access.bitfields)
+                                    {
+                                        code_emitter.emit(CodeEmitter::bitfield::Declaration { .name = bitfield.name.primary,
+                                                                                               .description = bitfield.description,
+                                                                                               .width = bitfield.width,
+                                                                                               .offset = bitfield.offset,
+                                                                                               .access = get_access(bitfield.access) });
+                                    }
                                 }
                             }
                             if (false == reg.linear.read_write_access.is_empty())
