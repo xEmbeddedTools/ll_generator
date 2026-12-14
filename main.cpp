@@ -564,7 +564,6 @@ int main(int argc, char* argv[])
 
                 peripheral.instances.emplace_back(instance);
             }
-
             for (std::size_t register_index = 0u; register_index < registers_node.elements_count; register_index++)
             {
                 const auto register_node = registers_node.get<xjson::Document::Object>(register_index);
@@ -1262,7 +1261,7 @@ int main(int argc, char* argv[])
                     std::println(p_file, "struct {0}", reg.name);
                     std::println(p_file, "{{");
 
-                    if (reg.width > 4u && true == reg.is_looped())
+                    if (reg.width > 4u)
                     {
                         code_emitter.emit(CodeEmitter::type::Declaration { .name = "Data" });
                     }
@@ -1890,7 +1889,7 @@ int main(int argc, char* argv[])
 
                     std::println(p_file, "{0} {1}; // {2}", reg.name, to_lower(reg.name), reg.description);
 
-                    offset += reg.width;
+                    offset = reg.offset + reg.width;
                 }
                 std::println(p_file, "}};");
                 std::println(p_file, "template<typename Instance> static Object* get_instance() = delete;");
