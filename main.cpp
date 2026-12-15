@@ -1712,7 +1712,15 @@ int main(int argc, char* argv[])
                             {
                                 std::println(p_file, "{0}& operator = ({1} flag_a)", reg.name, en.name.primary);
                                 std::println(p_file, "{{");
-                                std::println(p_file, "this->data = static_cast<{0}>(flag_a);", get_storage_type(reg.width));
+                                if (reg.width <= 4u)
+                                {
+                                    std::println(p_file, "this->data = static_cast<{0}>(flag_a);", get_storage_type(reg.width));
+                                }
+                                else
+                                {
+                                    std::println(p_file, "this->data._0 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu);");
+                                    std::println(p_file, "this->data._1 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu;");
+                                }
                                 std::println(p_file, "return *this;");
                                 std::println(p_file, "}}");
                             }
