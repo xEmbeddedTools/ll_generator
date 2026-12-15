@@ -328,7 +328,7 @@ bool validate_uud_file(const xjson::Document::Object& root_a)
                                 const auto width = linear_field.get<xjson::Document::Value>("width");
                                 const auto offset = linear_field.get<xjson::Document::Value>("offset");
                                 const auto access = linear_field.get<xjson::Document::Value>("access");
-                                const auto enums = linear_field.get<xjson::Document::Array>("enums");
+                                const auto items = linear_field.get<xjson::Document::Array>("items");
 
                                 if (false == name || false == description || false == width || false == offset || false == access)
                                 {
@@ -340,11 +340,11 @@ bool validate_uud_file(const xjson::Document::Object& root_a)
                                     return false;
                                 }
 
-                                if (true == enums)
+                                if (true == items)
                                 {
-                                    for (std::size_t enum_index = 0u; enum_index < enums.elements_count; enum_index++)
+                                    for (std::size_t item_index = 0u; item_index < items.elements_count; item_index++)
                                     {
-                                        const auto en = enums.get<xjson::Document::Object>(enum_index);
+                                        const auto en = items.get<xjson::Document::Object>(item_index);
 
                                         if (false == en)
                                         {
@@ -381,9 +381,9 @@ bool validate_uud_file(const xjson::Document::Object& root_a)
                             const auto offset = looped.get<xjson::Document::Value>("offset");
                             const auto count = looped.get<xjson::Document::Value>("count");
                             const auto access = looped.get<xjson::Document::Value>("access");
-                            const auto enums = looped.get<xjson::Document::Array>("enums");
+                            const auto items = looped.get<xjson::Document::Array>("items");
 
-                            if (false == width || false == offset || false == count || false == access || false == enums)
+                            if (false == width || false == offset || false == count || false == access || false == items)
                             {
                                 return false;
                             }
@@ -393,9 +393,9 @@ bool validate_uud_file(const xjson::Document::Object& root_a)
                                 return false;
                             }
 
-                            for (std::size_t enum_index = 0u; enum_index < enums.elements_count; enum_index++)
+                            for (std::size_t item_index = 0u; item_index < items.elements_count; item_index++)
                             {
-                                const auto en = enums.get<xjson::Document::Object>(enum_index);
+                                const auto en = items.get<xjson::Document::Object>(item_index);
 
                                 if (false == en)
                                 {
@@ -457,20 +457,20 @@ std::vector<CodeEmitter::flags::Declaration::Field> convert(const std::vector<Un
 
     for (const auto& field : fields_a)
     {
-        ret.push_back({ .name = field.name.primary, .description = field.description, .offset = field.offset });
+        ret.push_back({ .name = field.name.primary, .description = field.description, .offset = field.offset, .variants = {} }); // TODO: add variants for flags
     }
 
     return ret;
 }
 
-std::vector<CodeEmitter::enums::Declaration::Field> convert(const std::vector<UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Enum>& fields_a)
+std::vector<CodeEmitter::enums::Declaration::Field> convert(const std::vector<UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Item>& fields_a)
 {
     std::vector<CodeEmitter::enums::Declaration::Field> ret;
     ret.reserve(fields_a.size());
 
     for (const auto& field : fields_a)
     {
-        ret.push_back({ .name = field.name.primary, .description = field.description, .value = field.value });
+        ret.push_back({ .name = field.name.primary, .description = field.description, .value = field.value, .variants = field.variants });
     }
 
     return ret;
@@ -580,29 +580,29 @@ int main(int argc, char* argv[])
 
                     UniversalDeviceDescriptor::Bus::Peripheral::Register::Field field(linear_field_node);
 
-                    const auto enums_node = linear_field_node.get<xjson::Document::Array>("enums");
+                    const auto items_node = linear_field_node.get<xjson::Document::Array>("items");
 
-                    for (std::size_t enum_index = 0u; enum_index < enums_node.elements_count; enum_index++)
+                    for (std::size_t item_index = 0u; item_index < items_node.elements_count; item_index++)
                     {
-                        const auto enum_node = enums_node.get<xjson::Document::Object>(enum_index);
+                        const auto enum_node = items_node.get<xjson::Document::Object>(item_index);
 
-                        UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Enum en(enum_node);
-                        field.enums.emplace_back(en);
+                        UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Item en(enum_node);
+                        field.items.emplace_back(en);
                     }
 
                     if (UniversalDeviceDescriptor::Access::read == field.access)
                     {
-                        if (true == field.enums.empty() && 1u == field.width)
+                        if (true == field.items.empty() && 1u == field.width)
                         {
                             reg.linear.read_access.flags.push_back(field);
                             reg.read_mask = reg.read_mask | (1u << field.offset);
                         }
-                        else if (true == field.enums.empty() && field.width > 1u)
+                        else if (true == field.items.empty() && field.width > 1u)
                         {
                             reg.linear.read_access.bitfields.push_back(field);
                             reg.read_mask = reg.read_mask | (get_bitmask(field.width) << field.offset);
                         }
-                        else if (false == field.enums.empty())
+                        else if (false == field.items.empty())
                         {
                             reg.linear.read_access.enums.push_back(field);
                             reg.read_mask = reg.read_mask | (get_bitmask(field.width) << field.offset);
@@ -610,17 +610,17 @@ int main(int argc, char* argv[])
                     }
                     if (UniversalDeviceDescriptor::Access::write == field.access)
                     {
-                        if (true == field.enums.empty() && 1u == field.width)
+                        if (true == field.items.empty() && 1u == field.width)
                         {
                             reg.linear.write_access.flags.push_back(field);
                             reg.write_mask = reg.write_mask | (1u << field.offset);
                         }
-                        else if (true == field.enums.empty() && field.width > 1u)
+                        else if (true == field.items.empty() && field.width > 1u)
                         {
                             reg.linear.write_access.bitfields.push_back(field);
                             reg.write_mask = reg.write_mask | (get_bitmask(field.width) << field.offset);
                         }
-                        else if (false == field.enums.empty())
+                        else if (false == field.items.empty())
                         {
                             reg.linear.write_access.enums.push_back(field);
                             reg.write_mask = reg.write_mask | (get_bitmask(field.width) << field.offset);
@@ -628,17 +628,17 @@ int main(int argc, char* argv[])
                     }
                     if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == field.access)
                     {
-                        if (true == field.enums.empty() && 1u == field.width)
+                        if (true == field.items.empty() && 1u == field.width)
                         {
                             reg.linear.read_write_access.flags.push_back(field);
                             reg.read_write_mask = reg.read_write_mask | (1u << field.offset);
                         }
-                        else if (true == field.enums.empty() && field.width > 1u)
+                        else if (true == field.items.empty() && field.width > 1u)
                         {
                             reg.linear.read_write_access.bitfields.push_back(field);
                             reg.read_write_mask = reg.read_write_mask | (get_bitmask(field.width) << field.offset);
                         }
-                        else if (false == field.enums.empty())
+                        else if (false == field.items.empty())
                         {
                             reg.linear.read_write_access.enums.push_back(field);
                             reg.read_write_mask = reg.read_write_mask | (get_bitmask(field.width) << field.offset);
@@ -648,18 +648,18 @@ int main(int argc, char* argv[])
 
                 if (looped_field_node.fields_count > 0u)
                 {
-                    const auto enums_node = looped_field_node.get<xjson::Document::Array>("enums");
+                    const auto items_node = looped_field_node.get<xjson::Document::Array>("items");
                     const auto indexer_node = looped_field_node.get<xjson::Document::Object>("indexer");
 
                     UniversalDeviceDescriptor::Bus::Peripheral::Register::Looped looped_register(looped_field_node);
 
                     std::uint32_t mask = 0u;
-                    for (std::size_t enum_index = 0u; enum_index < enums_node.elements_count; enum_index++)
+                    for (std::size_t item_index = 0u; item_index < items_node.elements_count; item_index++)
                     {
-                        const auto enum_node = enums_node.get<xjson::Document::Object>(enum_index);
+                        const auto item_node = items_node.get<xjson::Document::Object>(item_index);
 
-                        UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Enum en(enum_node);
-                        looped_register.enums.emplace_back(en);
+                        UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Item en(item_node);
+                        looped_register.items.emplace_back(en);
 
                         mask = mask | (en.value << looped_register.offset);
                     }
@@ -751,21 +751,21 @@ int main(int argc, char* argv[])
     std::println(p_file, "{}", r::non_constructible_class);
     std::println(p_file, "{}", r::bit_functions);
     std::println(p_file, "}}\n");
-    std::println(p_file, "namespace {} {{", peripheral_namespace); // namespace begin
+    std::println(p_file, "namespace {0} {{", peripheral_namespace); // namespace begin
 
     CodeEmitter code_emitter { p_file, peripheral_namespace };
 
     for (const auto& bus : udd.buses)
     {
-        std::println(p_file, "// BUS: {}", bus.name);
+        std::println(p_file, "// BUS: {0}", bus.name);
 
         for (const auto& peripheral : bus.peripherals)
         {
             auto peripheral_context = code_emitter.enter(CodeEmitter::Peripheral { .name = peripheral.name });
             std::println(stdout, " - generating {0}", peripheral.name);
 
-            std::println(p_file, "// {}", peripheral.description);
-            std::println(p_file, "struct {} : private non_constructible", peripheral.name);
+            std::println(p_file, "// {0}", peripheral.description);
+            std::println(p_file, "struct {0} : private non_constructible", peripheral.name);
             std::println(p_file, "{{");
 
             for (const auto& instance : peripheral.instances)
@@ -799,8 +799,8 @@ int main(int argc, char* argv[])
 
                     if (false == reg.linear.is_empty())
                     {
-                        std::println(p_file, "// {}", reg.description);
-                        std::println(p_file, "struct {}", reg.name);
+                        std::println(p_file, "// {0}", reg.description);
+                        std::println(p_file, "struct {0}", reg.name);
                         std::println(p_file, "{{");
 
                         // looped flags
@@ -808,13 +808,13 @@ int main(int argc, char* argv[])
                                      "enum class {0}Looped : {1}{2}",
                                      to_string(reg.looped.access),
                                      get_storage_type(reg.width),
-                                     true == reg.looped.enums.empty() ? ";" : "");
-                        if (false == reg.looped.enums.empty())
+                                     true == reg.looped.items.empty() ? ";" : "");
+                        if (false == reg.looped.items.empty())
                         {
                             std::println(p_file, "{{");
-                            for (const auto& field : reg.looped.enums)
+                            for (const auto& field : reg.looped.items)
                             {
-                                std::println(p_file, "{0} = {1}u{2}", field.name.primary, field.value, &field != &(reg.looped.enums.back()) ? "," : "");
+                                std::println(p_file, "{0} = {1}u{2}", field.name.primary, field.value, &field != &(reg.looped.items.back()) ? "," : "");
                             }
                             std::println(p_file, "}};");
                         }
@@ -840,7 +840,7 @@ int main(int argc, char* argv[])
                                                                                             .description = en.description,
                                                                                             .access = CodeEmitter::Access::read,
                                                                                             .offset = en.offset,
-                                                                                            .fields = convert(en.enums) });
+                                                                                            .fields = convert(en.items) });
                                     }
                                 }
                                 if (false == reg.linear.read_access.bitfields.empty())
@@ -870,7 +870,7 @@ int main(int argc, char* argv[])
                                                                                             .description = en.description,
                                                                                             .access = CodeEmitter::Access::write,
                                                                                             .offset = en.offset,
-                                                                                            .fields = convert(en.enums) });
+                                                                                            .fields = convert(en.items) });
                                     }
                                 }
                                 if (false == reg.linear.write_access.bitfields.empty())
@@ -900,7 +900,7 @@ int main(int argc, char* argv[])
                                                                                             .description = en.description,
                                                                                             .access = CodeEmitter::Access::read | CodeEmitter::Access::write,
                                                                                             .offset = en.offset,
-                                                                                            .fields = convert(en.enums) });
+                                                                                            .fields = convert(en.items) });
                                     }
                                 }
                                 if (false == reg.linear.read_write_access.bitfields.empty())
@@ -962,13 +962,13 @@ int main(int argc, char* argv[])
                     else // no linear flags in register
                     {
                         std::println(p_file, "// {0}", reg.description);
-                        std::println(p_file, "enum class {} : {}", reg.name, get_storage_type(reg.width));
+                        std::println(p_file, "enum class {0} : {1}", reg.name, get_storage_type(reg.width));
                         std::println(p_file, "{{");
-                        if (false == reg.looped.enums.empty())
+                        if (false == reg.looped.items.empty())
                         {
-                            for (const auto& field : reg.looped.enums)
+                            for (const auto& field : reg.looped.items)
                             {
-                                std::println(p_file, "{0} = {1}u{2}", field.name.primary, field.value, &field != &(reg.looped.enums.back()) ? "," : "");
+                                std::println(p_file, "{0} = {1}u{2}", field.name.primary, field.value, &field != &(reg.looped.items.back()) ? "," : "");
                             }
                         }
                         std::println(p_file, "}};");
@@ -1080,8 +1080,8 @@ int main(int argc, char* argv[])
                 {
                     auto register_context = code_emitter.enter(CodeEmitter::Register { .name = reg.name, .width = reg.width });
 
-                    std::println(p_file, "// {}", reg.description);
-                    std::println(p_file, "struct {}", reg.name);
+                    std::println(p_file, "// {0}", reg.description);
+                    std::println(p_file, "struct {0}", reg.name);
                     std::println(p_file, "{{");
 
                     if (reg.width > 4u)
@@ -1257,6 +1257,7 @@ int main(int argc, char* argv[])
                 {
                     auto register_context = code_emitter.enter(CodeEmitter::Register { .name = reg.name, .width = reg.width });
 
+                    VariantWriter variant_writter { p_file, reg.variants };
                     std::println(p_file, "// {0}", reg.description);
                     std::println(p_file, "struct {0}", reg.name);
                     std::println(p_file, "{{");
@@ -1289,20 +1290,20 @@ int main(int argc, char* argv[])
                     // index register
                     if (true == reg.looped.indexer)
                     {
-                        std::println(p_file, "enum class {} : std::uint32_t", reg.looped.indexer.name);
+                        std::println(p_file, "enum class {0} : std::uint32_t", reg.looped.indexer.name);
                         std::println(p_file, "{{");
                         for (const auto& en : reg.looped.indexer.items)
                         {
-                            std::println(p_file, "{} = {}u{}", en.name.primary, en.value, &en != &(reg.looped.indexer.items.back()) ? "," : "");
+                            std::println(p_file, "{0} = {1}u{2}", en.name.primary, en.value, &en != &(reg.looped.indexer.items.back()) ? "," : "");
                         }
                         std::println(p_file, "}};");
 
                         // looped flags
                         std::println(p_file, "enum class {0}Looped : {1}", to_string(reg.looped.access), get_storage_type(reg.width));
                         std::println(p_file, "{{");
-                        for (const auto& field : reg.looped.enums)
+                        for (const auto& field : reg.looped.items)
                         {
-                            std::println(p_file, "{0} = {1}u{2}", field.name.primary, field.value, &field != &(reg.looped.enums.back()) ? "," : "");
+                            std::println(p_file, "{0} = {1}u{2}", field.name.primary, field.value, &field != &(reg.looped.items.back()) ? "," : "");
                         }
                         std::println(p_file, "}};");
                         std::println(p_file, "using enum {0}Looped;", to_string(reg.looped.access));
@@ -1382,7 +1383,7 @@ int main(int argc, char* argv[])
                                                                                         .description = en.description,
                                                                                         .access = CodeEmitter::Access::read,
                                                                                         .offset = en.offset,
-                                                                                        .fields = convert(en.enums) });
+                                                                                        .fields = convert(en.items) });
                                 }
                             }
                             if (false == reg.linear.read_access.bitfields.empty())
@@ -1412,7 +1413,7 @@ int main(int argc, char* argv[])
                                                                                         .description = en.description,
                                                                                         .access = CodeEmitter::Access::write,
                                                                                         .offset = en.offset,
-                                                                                        .fields = convert(en.enums) });
+                                                                                        .fields = convert(en.items) });
                                 }
                             }
                             if (false == reg.linear.write_access.bitfields.empty())
@@ -1443,7 +1444,7 @@ int main(int argc, char* argv[])
                                                                                         .description = en.description,
                                                                                         .access = CodeEmitter::Access::read | CodeEmitter::Access::write,
                                                                                         .offset = en.offset,
-                                                                                        .fields = convert(en.enums) });
+                                                                                        .fields = convert(en.items) });
                                 }
                             }
                         }
@@ -1535,7 +1536,7 @@ int main(int argc, char* argv[])
                             (true == reg.is_looped() && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                         {
                             // TODO: implementation
-                            std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                            std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {0}, l: {1}", generator_version, __LINE__);
                         }
                         if (false == reg.linear.read_write_access.is_empty() ||
                             (true == reg.is_looped() &&
@@ -1543,7 +1544,7 @@ int main(int argc, char* argv[])
                         {
                             if (reg.width <= 4u)
                             {
-                                std::println(p_file, "enum class ReadWriteAccessData : {};", get_storage_type(reg.width));
+                                std::println(p_file, "enum class ReadWriteAccessData : {0};", get_storage_type(reg.width));
                             }
                             else
                             {
@@ -1887,7 +1888,14 @@ int main(int argc, char* argv[])
                         }
                     }
 
+                    VariantWriter variant_writer { p_file, reg.variants };
                     std::println(p_file, "{0} {1}; // {2}", reg.name, to_lower(reg.name), reg.description);
+
+                    if (false == reg.variants.empty())
+                    {
+                        std::println(p_file, "#else");
+                        std::println(p_file, "const std::uint32_t reserved_{0}; // Reserved", idx);
+                    }
 
                     offset = reg.offset + reg.width;
                 }
@@ -1907,6 +1915,7 @@ int main(int argc, char* argv[])
         {
             for (const auto& reg : peripheral.registers)
             {
+                VariantWriter variant_writer { p_file, reg.variants };
                 if (false == peripheral.is_indexed() &&
                     (false == reg.linear.read_access.is_empty() || (true == reg.looped && UniversalDeviceDescriptor::Access::read == reg.looped.access)))
                 {
@@ -2076,7 +2085,7 @@ int main(int argc, char* argv[])
 
             for (const auto& instance : peripheral.instances)
             {
-                VariantWriter vw2(p_file, instance.variants);
+                VariantWriter variant_writer { p_file, instance.variants };
                 {
                     if (true == peripheral.is_indexed())
                     {
@@ -2118,6 +2127,7 @@ int main(int argc, char* argv[])
             {
                 for (const auto& reg : peripheral.registers)
                 {
+                    VariantWriter variant_writer { p_file, reg.variants };
                     if (false == reg.linear.read_access.is_empty() ||
                         (false == peripheral.is_indexed() && true == reg.is_looped() && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                     {
@@ -2608,7 +2618,7 @@ int main(int argc, char* argv[])
                 {
                     for (const auto& instance : peripheral.instances)
                     {
-                        VariantWriter vw2(p_file, instance.variants);
+                        VariantWriter variant_writer { p_file, reg.variants };
                         {
                             if (UniversalDeviceDescriptor::Access::read == reg.looped.access)
                             {
@@ -2986,12 +2996,14 @@ int main(int argc, char* argv[])
 
             for (const auto& reg : peripheral.registers)
             {
+                VariantWriter variant_writer { p_file, reg.variants };
+
                 auto register_context = code_emitter.enter(CodeEmitter::Register { .name = reg.name, .width = reg.width });
                 if (true == reg.is_looped())
                 {
-                    for (const auto& en : reg.looped.enums)
+                    for (const auto& item : reg.looped.items)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Flag { .alias = en.name.alias, .source = en.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Flag { .alias = item.name.alias, .source = item.name.primary });
                     }
                 }
 
@@ -3010,23 +3022,26 @@ int main(int argc, char* argv[])
 
                 for (const auto& en : reg.linear.read_access.enums)
                 {
-                    for (const auto& field : en.enums)
+                    for (const auto& field : en.items)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Enum {
+                            .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary, .variants = field.variants });
                     }
                 }
                 for (const auto& en : reg.linear.write_access.enums)
                 {
-                    for (const auto& field : en.enums)
+                    for (const auto& field : en.items)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Enum {
+                            .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary, .variants = field.variants });
                     }
                 }
                 for (const auto& en : reg.linear.read_write_access.enums)
                 {
-                    for (const auto& field : en.enums)
+                    for (const auto& field : en.items)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum { .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary });
+                        code_emitter.emit(CodeEmitter::alias::Enum {
+                            .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary, .variants = field.variants });
                     }
                 }
 

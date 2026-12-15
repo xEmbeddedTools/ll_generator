@@ -22,6 +22,17 @@
 
 struct UniversalDeviceDescriptor
 {
+private:
+    struct Name
+    {
+        std::string_view primary;
+        std::string_view alias;
+
+        Name() = default;
+        Name(const xjson::Document::Object& node_a);
+    };
+
+public:
     enum class Access : std::uint32_t
     {
         read = 0x1u,
@@ -36,31 +47,16 @@ struct UniversalDeviceDescriptor
             {
                 struct Field
                 {
-                    struct Name
+                    struct Item
                     {
-                        std::string_view primary;
-                        std::string_view alias;
-
-                        Name() = default;
-                        Name(const xjson::Document::Object& node_a);
-                    };
-                    struct Enum
-                    {
-                        struct Name
-                        {
-                            std::string_view primary;
-                            std::string_view alias;
-
-                            Name() = default;
-                            Name(const xjson::Document::Object& node_a);
-                        };
-
                         Name name;
                         std::uint32_t value;
                         std::string_view description;
 
-                        Enum() = default;
-                        Enum(const xjson::Document::Object& node_a);
+                        std::vector<std::string_view> variants;
+
+                        Item() = default;
+                        Item(const xjson::Document::Object& node_a);
                     };
 
                     Name name;
@@ -69,7 +65,7 @@ struct UniversalDeviceDescriptor
                     std::size_t width = 0u;
                     std::size_t offset = 0u;
 
-                    std::vector<Enum> enums;
+                    std::vector<Item> items;
 
                     Field() = default;
                     Field(const xjson::Document::Object& node_a);
@@ -84,6 +80,7 @@ struct UniversalDeviceDescriptor
                 std::string_view description;
                 std::size_t width;
                 std::size_t offset;
+                std::vector<std::string_view> variants;
 
                 struct Linear
                 {
@@ -114,15 +111,6 @@ struct UniversalDeviceDescriptor
                     {
                         struct Item
                         {
-                            struct Name
-                            {
-                                std::string_view primary;
-                                std::string_view alias;
-
-                                Name() = default;
-                                Name(const xjson::Document::Object& node_a);
-                            };
-
                             Name name;
                             std::uint32_t value;
 
@@ -150,7 +138,7 @@ struct UniversalDeviceDescriptor
                     std::size_t count = 0u;
 
                     Indexer indexer;
-                    std::vector<Field::Enum> enums;
+                    std::vector<Field::Item> items;
 
                     Looped() = default;
                     Looped(const xjson::Document::Object& node_a);
@@ -172,6 +160,7 @@ struct UniversalDeviceDescriptor
                 {
                     const auto offset_value = node_a.get<xjson::Document::Value>("offset");
                     const auto width_value = node_a.get<xjson::Document::Value>("width");
+                    const auto variants = node_a.get<xjson::Document::Array>("variants");
 
                     if (std::errc {} != std::from_chars(offset_value.p_data, offset_value.p_data + offset_value.length, this->offset).ec)
                     {
@@ -180,6 +169,19 @@ struct UniversalDeviceDescriptor
                     if (std::errc {} != std::from_chars(width_value.p_data, width_value.p_data + width_value.length, this->width).ec)
                     {
                         this->width = std::numeric_limits<decltype(this->width)>::max();
+                    }
+
+                    if (true == variants)
+                    {
+                        for (std::size_t i = 0; i < variants.elements_count; i++)
+                        {
+                            const auto variant_value = variants.get<xjson::Document::Value>(i);
+
+                            if (true == variant_value)
+                            {
+                                this->variants.push_back(variant_value);
+                            }
+                        }
                     }
                 }
                 Register& operator=(const xjson::Document::Object& node_a)
@@ -195,34 +197,8 @@ struct UniversalDeviceDescriptor
             };
             struct Instance
             {
-                struct Name
-                {
-                    std::string_view primary;
-                    std::string_view alias;
-
-                    Name() = default;
-                    Name(const xjson::Document::Object& node_a)
-                        : primary(node_a.get<xjson::Document::Value>("primary"))
-                        , alias(node_a.get<xjson::Document::Value>("alias"))
-                    {
-                    }
-                };
-
                 struct Indexer
                 {
-                    struct Name
-                    {
-                        std::string_view primary;
-                        std::string_view alias;
-
-                        Name() = default;
-                        Name(const xjson::Document::Object& node_a)
-                            : primary(node_a.get<xjson::Document::Value>("primary"))
-                            , alias(node_a.get<xjson::Document::Value>("alias"))
-                        {
-                        }
-                    };
-
                     Name name;
                     std::uint32_t value;
 
@@ -356,28 +332,36 @@ constexpr auto operator|(UniversalDeviceDescriptor::Access left_a, UniversalDevi
     return static_cast<UniversalDeviceDescriptor::Access>(static_cast<UT>(left_a) | static_cast<UT>(right_a));
 }
 
-UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Name::Name(const xjson::Document::Object& node_a)
+UniversalDeviceDescriptor::Name::Name(const xjson::Document::Object& node_a)
     : primary(node_a.get<xjson::Document::Value>("primary"))
     , alias(node_a.get<xjson::Document::Value>("alias"))
 {
 }
 
-UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Enum::Name::Name(const xjson::Document::Object& node_a)
-    : primary(node_a.get<xjson::Document::Value>("primary"))
-    , alias(node_a.get<xjson::Document::Value>("alias"))
-{
-}
-
-UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Enum::Enum(const xjson::Document::Object& node_a)
+UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Item::Item(const xjson::Document::Object& node_a)
     : name(node_a.get<xjson::Document::Object>("name"))
     , value(node_a.get<xjson::Document::Value>("value"))
     , description(node_a.get<xjson::Document::Value>("description"))
 {
     const auto value_value = node_a.get<xjson::Document::Value>("value");
+    const auto variants = node_a.get<xjson::Document::Array>("variants");
 
     if (std::errc {} != std::from_chars(value_value.p_data, value_value.p_data + value_value.length, this->value).ec)
     {
         this->value = std::numeric_limits<decltype(this->value)>::max();
+    }
+
+    if (true == variants)
+    {
+        for (std::size_t i = 0; i < variants.elements_count; i++)
+        {
+            const auto variant_value = variants.get<xjson::Document::Value>(i);
+
+            if (true == variant_value)
+            {
+                this->variants.push_back(variant_value);
+            }
+        }
     }
 }
 
@@ -410,12 +394,6 @@ UniversalDeviceDescriptor::Bus::Peripheral::Register::Field::Field(const xjson::
     {
         this->access = Access::read | Access::write;
     }
-}
-
-UniversalDeviceDescriptor::Bus::Peripheral::Register::Looped::Indexer::Item::Name::Name(const xjson::Document::Object& node_a)
-    : primary(node_a.get<xjson::Document::Value>("primary"))
-    , alias(node_a.get<xjson::Document::Value>("alias"))
-{
 }
 
 UniversalDeviceDescriptor::Bus::Peripheral::Register::Looped::Indexer::Item::Item(const xjson::Document::Object& node_a)

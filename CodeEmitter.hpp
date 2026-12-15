@@ -91,6 +91,7 @@ public:
             std::string_view alias;
             std::string_view owner;
             std::string_view field;
+            std::vector<std::string_view> variants;
         };
         struct Bitfield
         {
@@ -123,6 +124,7 @@ public:
                 std::string_view name;
                 std::string_view description;
                 std::size_t offset;
+                std::vector<std::string_view> variants;
             };
 
             Access access;
@@ -138,6 +140,7 @@ public:
                 std::string_view name;
                 std::string_view description;
                 std::size_t value;
+                std::vector<std::string_view> variants;
             };
 
             std::string_view name;

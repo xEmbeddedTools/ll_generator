@@ -14,6 +14,9 @@
 // this
 #include <CodeEmitter.hpp>
 
+// ll_generator
+#include <VariantWriter.hpp>
+
 // std
 #include <cassert>
 #include <print>
@@ -186,6 +189,7 @@ void CodeEmitter::emit(const alias::Enum& enum_a)
     assert(false == this->reg.name.empty() && 0u != this->reg.width);
     assert(false == this->peripheral.name.empty());
 
+    VariantWriter variant_writter{ this->p_file, enum_a.variants };
     std::println(this->p_file,
                  "constexpr auto {0} = {1}::{2}::{3}::{4}::{5};",
                  enum_a.alias,
@@ -299,6 +303,7 @@ void CodeEmitter::emit(const enums::Declaration& declaration_a)
     const std::string_view value_literal = this->reg.width <= 4u ? "u" : "ull";
     for (const auto& field : declaration_a.fields)
     {
+        VariantWriter variant_writer{ this->p_file, field.variants };
         std::println(p_file,
                      "{0} = {1}{2} << {3}{2}{4} // {5}",
                      field.name,
