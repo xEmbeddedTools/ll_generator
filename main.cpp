@@ -847,11 +847,11 @@ int main(int argc, char* argv[])
                                 {
                                     for (const auto& bitfield : reg.linear.read_access.bitfields)
                                     {
-                                        code_emitter.emit(CodeEmitter::bitfield::Declaration { .name = bitfield.name.primary,
-                                                                                               .description = bitfield.description,
-                                                                                               .width = bitfield.width,
-                                                                                               .offset = bitfield.offset,
-                                                                                               .access = get_access(bitfield.access) });
+                                        code_emitter.emit(CodeEmitter::bitfields::Declaration { .name = bitfield.name.primary,
+                                                                                                .description = bitfield.description,
+                                                                                                .width = bitfield.width,
+                                                                                                .offset = bitfield.offset,
+                                                                                                .access = get_access(bitfield.access) });
                                     }
                                 }
                             }
@@ -877,11 +877,11 @@ int main(int argc, char* argv[])
                                 {
                                     for (const auto& bitfield : reg.linear.write_access.bitfields)
                                     {
-                                        code_emitter.emit(CodeEmitter::bitfield::Declaration { .name = bitfield.name.primary,
-                                                                                               .description = bitfield.description,
-                                                                                               .width = bitfield.width,
-                                                                                               .offset = bitfield.offset,
-                                                                                               .access = get_access(bitfield.access) });
+                                        code_emitter.emit(CodeEmitter::bitfields::Declaration { .name = bitfield.name.primary,
+                                                                                                .description = bitfield.description,
+                                                                                                .width = bitfield.width,
+                                                                                                .offset = bitfield.offset,
+                                                                                                .access = get_access(bitfield.access) });
                                     }
                                 }
                             }
@@ -907,40 +907,40 @@ int main(int argc, char* argv[])
                                 {
                                     for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                                     {
-                                        code_emitter.emit(CodeEmitter::bitfield::Declaration { .name = bitfield.name.primary,
-                                                                                               .description = bitfield.description,
-                                                                                               .width = bitfield.width,
-                                                                                               .offset = bitfield.offset,
-                                                                                               .access = get_access(bitfield.access) });
+                                        code_emitter.emit(CodeEmitter::bitfields::Declaration { .name = bitfield.name.primary,
+                                                                                                .description = bitfield.description,
+                                                                                                .width = bitfield.width,
+                                                                                                .offset = bitfield.offset,
+                                                                                                .access = get_access(bitfield.access) });
                                     }
                                 }
                             }
 
                             if (false == reg.linear.write_access.is_empty())
                             {
-                                code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::write });
+                                code_emitter.emit(CodeEmitter::traits::Declaration { .access = CodeEmitter::Access::write });
                             }
                             if (false == reg.linear.read_access.is_empty())
                             {
-                                code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::read });
+                                code_emitter.emit(CodeEmitter::traits::Declaration { .access = CodeEmitter::Access::read });
                             }
                             if (false == reg.linear.read_write_access.is_empty())
                             {
-                                code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::read | CodeEmitter::Access::write });
+                                code_emitter.emit(CodeEmitter::traits::Declaration { .access = CodeEmitter::Access::read | CodeEmitter::Access::write });
                             }
                         }
 
                         if (false == reg.linear.write_access.is_empty())
                         {
-                            code_emitter.emit(CodeEmitter::type::Declaration { .name = "WriteAccessData" });
+                            code_emitter.emit(CodeEmitter::types::Declaration { .name = "WriteAccessData" });
                         }
                         if (false == reg.linear.read_access.is_empty())
                         {
-                            code_emitter.emit(CodeEmitter::type::Declaration { .name = "ReadAccessData" });
+                            code_emitter.emit(CodeEmitter::types::Declaration { .name = "ReadAccessData" });
                         }
                         if (false == reg.linear.read_write_access.is_empty())
                         {
-                            code_emitter.emit(CodeEmitter::type::Declaration { .name = "ReadWriteAccessData" });
+                            code_emitter.emit(CodeEmitter::types::Declaration { .name = "ReadWriteAccessData" });
                         }
 
                         std::print(p_file, "\n");
@@ -1099,16 +1099,16 @@ int main(int argc, char* argv[])
 
                     if (UniversalDeviceDescriptor::Access::write == reg.looped.access || false == reg.linear.write_access.is_empty())
                     {
-                        code_emitter.emit(CodeEmitter::type::Declaration { .name = "WriteAccessData" });
+                        code_emitter.emit(CodeEmitter::types::Declaration { .name = "WriteAccessData" });
                     }
                     if (UniversalDeviceDescriptor::Access::read == reg.looped.access || false == reg.linear.read_access.is_empty())
                     {
-                        code_emitter.emit(CodeEmitter::type::Declaration { .name = "ReadAccessData" });
+                        code_emitter.emit(CodeEmitter::types::Declaration { .name = "ReadAccessData" });
                     }
                     if ((UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access ||
                         false == reg.linear.read_write_access.is_empty())
                     {
-                        code_emitter.emit(CodeEmitter::type::Declaration { .name = "ReadWriteAccessData" });
+                        code_emitter.emit(CodeEmitter::types::Declaration { .name = "ReadWriteAccessData" });
                     }
 
                     std::print(p_file, "\n");
@@ -1264,7 +1264,7 @@ int main(int argc, char* argv[])
 
                     if (reg.width > 4u)
                     {
-                        code_emitter.emit(CodeEmitter::type::Declaration { .name = "Data" });
+                        code_emitter.emit(CodeEmitter::types::Declaration { .name = "Data" });
                     }
 
                     if (reg.width <= 4u)
@@ -1272,18 +1272,18 @@ int main(int argc, char* argv[])
                         if (false == reg.linear.read_access.is_empty() ||
                             (true == reg.is_looped() && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                         {
-                            code_emitter.emit(CodeEmitter::type::Declaration { .name = "ReadAccessData" });
+                            code_emitter.emit(CodeEmitter::types::Declaration { .name = "ReadAccessData" });
                         }
                         if (false == reg.linear.write_access.is_empty() ||
                             (true == reg.is_looped() && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                         {
-                            code_emitter.emit(CodeEmitter::type::Declaration { .name = "WriteAccessData" });
+                            code_emitter.emit(CodeEmitter::types::Declaration { .name = "WriteAccessData" });
                         }
                         if (false == reg.linear.read_write_access.is_empty() ||
                             (true == reg.is_looped() &&
                              (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                         {
-                            code_emitter.emit(CodeEmitter::type::Declaration { .name = "ReadWriteAccessData" });
+                            code_emitter.emit(CodeEmitter::types::Declaration { .name = "ReadWriteAccessData" });
                         }
                     }
 
@@ -1390,11 +1390,11 @@ int main(int argc, char* argv[])
                             {
                                 for (const auto& bitfield : reg.linear.read_access.bitfields)
                                 {
-                                    code_emitter.emit(CodeEmitter::bitfield::Declaration { .name = bitfield.name.primary,
-                                                                                           .description = bitfield.description,
-                                                                                           .width = bitfield.width,
-                                                                                           .offset = bitfield.offset,
-                                                                                           .access = get_access(bitfield.access) });
+                                    code_emitter.emit(CodeEmitter::bitfields::Declaration { .name = bitfield.name.primary,
+                                                                                            .description = bitfield.description,
+                                                                                            .width = bitfield.width,
+                                                                                            .offset = bitfield.offset,
+                                                                                            .access = get_access(bitfield.access) });
                                 }
                             }
                         }
@@ -1420,11 +1420,11 @@ int main(int argc, char* argv[])
                             {
                                 for (const auto& bitfield : reg.linear.write_access.bitfields)
                                 {
-                                    code_emitter.emit(CodeEmitter::bitfield::Declaration { .name = bitfield.name.primary,
-                                                                                           .description = bitfield.description,
-                                                                                           .width = bitfield.width,
-                                                                                           .offset = bitfield.offset,
-                                                                                           .access = get_access(bitfield.access) });
+                                    code_emitter.emit(CodeEmitter::bitfields::Declaration { .name = bitfield.name.primary,
+                                                                                            .description = bitfield.description,
+                                                                                            .width = bitfield.width,
+                                                                                            .offset = bitfield.offset,
+                                                                                            .access = get_access(bitfield.access) });
                                 }
                             }
                         }
@@ -1624,26 +1624,26 @@ int main(int argc, char* argv[])
                     {
                         for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                         {
-                            code_emitter.emit(CodeEmitter::bitfield::Declaration { .name = bitfield.name.primary,
-                                                                                   .description = bitfield.description,
-                                                                                   .width = bitfield.width,
-                                                                                   .offset = bitfield.offset,
-                                                                                   .access = get_access(bitfield.access) });
+                            code_emitter.emit(CodeEmitter::bitfields::Declaration { .name = bitfield.name.primary,
+                                                                                    .description = bitfield.description,
+                                                                                    .width = bitfield.width,
+                                                                                    .offset = bitfield.offset,
+                                                                                    .access = get_access(bitfield.access) });
                         }
                     }
 
                     if (false == reg.linear.read_access.is_empty() || (true == reg.looped && UniversalDeviceDescriptor::Access::read == reg.looped.access))
                     {
-                        code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::read });
+                        code_emitter.emit(CodeEmitter::traits::Declaration { .access = CodeEmitter::Access::read });
                     }
                     if (false == reg.linear.write_access.is_empty() || (true == reg.looped && UniversalDeviceDescriptor::Access::write == reg.looped.access))
                     {
-                        code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::write });
+                        code_emitter.emit(CodeEmitter::traits::Declaration { .access = CodeEmitter::Access::write });
                     }
                     if (false == reg.linear.read_write_access.is_empty() ||
                         (true == reg.looped && (UniversalDeviceDescriptor::Access::read | UniversalDeviceDescriptor::Access::write) == reg.looped.access))
                     {
-                        code_emitter.emit(CodeEmitter::trait::Declaration { .access = CodeEmitter::Access::read | CodeEmitter::Access::write });
+                        code_emitter.emit(CodeEmitter::traits::Declaration { .access = CodeEmitter::Access::read | CodeEmitter::Access::write });
                     }
 
                     if (false == reg.linear.write_access.is_empty())
@@ -1719,7 +1719,8 @@ int main(int argc, char* argv[])
                                 else
                                 {
                                     std::println(p_file, "this->data._0 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu);");
-                                    std::println(p_file, "this->data._1 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu;");
+                                    std::println(p_file,
+                                                 "this->data._1 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu;");
                                 }
                                 std::println(p_file, "return *this;");
                                 std::println(p_file, "}}");
@@ -1729,7 +1730,6 @@ int main(int argc, char* argv[])
                         {
                             for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                             {
-                                // TODO: implementation
                                 std::println(p_file, "{0}& operator = ({1} bitfield_a)", reg.name, bitfield.name.primary);
                                 std::println(p_file, "{{");
                                 if (reg.width <= 4u)
@@ -1738,7 +1738,7 @@ int main(int argc, char* argv[])
                                 }
                                 else
                                 {
-                                    std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
+                                    std::println(p_file, "this->data = bitfield_a;");
                                 }
                                 std::println(p_file, "return *this;");
                                 std::println(p_file, "}}");
@@ -2996,10 +2996,8 @@ int main(int argc, char* argv[])
 
             for (const auto& instance : peripheral.instances)
             {
-                VariantWriter vw2(p_file, instance.variants);
-                {
-                    code_emitter.emit(CodeEmitter::alias::Instance { .alias = instance.name.alias, .source = instance.name.primary });
-                }
+                VariantWriter variant_writer { p_file, instance.variants };
+                code_emitter.emit(CodeEmitter::aliases::Instance { .alias = instance.name.alias, .source = instance.name.primary });
             }
 
             for (const auto& reg : peripheral.registers)
@@ -3011,28 +3009,28 @@ int main(int argc, char* argv[])
                 {
                     for (const auto& item : reg.looped.items)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Flag { .alias = item.name.alias, .source = item.name.primary });
+                        code_emitter.emit(CodeEmitter::aliases::Flag { .alias = item.name.alias, .source = item.name.primary });
                     }
                 }
 
                 for (const auto& flag : reg.linear.read_access.flags)
                 {
-                    code_emitter.emit(CodeEmitter::alias::Flag { .alias = flag.name.alias, .source = flag.name.primary });
+                    code_emitter.emit(CodeEmitter::aliases::Flag { .alias = flag.name.alias, .source = flag.name.primary });
                 }
                 for (const auto& flag : reg.linear.write_access.flags)
                 {
-                    code_emitter.emit(CodeEmitter::alias::Flag { .alias = flag.name.alias, .source = flag.name.primary });
+                    code_emitter.emit(CodeEmitter::aliases::Flag { .alias = flag.name.alias, .source = flag.name.primary });
                 }
                 for (const auto& flag : reg.linear.read_write_access.flags)
                 {
-                    code_emitter.emit(CodeEmitter::alias::Flag { .alias = flag.name.alias, .source = flag.name.primary });
+                    code_emitter.emit(CodeEmitter::aliases::Flag { .alias = flag.name.alias, .source = flag.name.primary });
                 }
 
                 for (const auto& en : reg.linear.read_access.enums)
                 {
                     for (const auto& field : en.items)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum {
+                        code_emitter.emit(CodeEmitter::aliases::Enum {
                             .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary, .variants = field.variants });
                     }
                 }
@@ -3040,7 +3038,7 @@ int main(int argc, char* argv[])
                 {
                     for (const auto& field : en.items)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum {
+                        code_emitter.emit(CodeEmitter::aliases::Enum {
                             .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary, .variants = field.variants });
                     }
                 }
@@ -3048,22 +3046,22 @@ int main(int argc, char* argv[])
                 {
                     for (const auto& field : en.items)
                     {
-                        code_emitter.emit(CodeEmitter::alias::Enum {
+                        code_emitter.emit(CodeEmitter::aliases::Enum {
                             .alias = field.name.alias, .owner = en.name.primary, .field = field.name.primary, .variants = field.variants });
                     }
                 }
 
                 for (const auto& bitfield : reg.linear.read_access.bitfields)
                 {
-                    code_emitter.emit(CodeEmitter::alias::Bitfield { .alias = bitfield.name.alias, .source = bitfield.name.primary });
+                    code_emitter.emit(CodeEmitter::aliases::Bitfield { .alias = bitfield.name.alias, .source = bitfield.name.primary });
                 }
                 for (const auto& bitfield : reg.linear.write_access.bitfields)
                 {
-                    code_emitter.emit(CodeEmitter::alias::Bitfield { .alias = bitfield.name.alias, .source = bitfield.name.primary });
+                    code_emitter.emit(CodeEmitter::aliases::Bitfield { .alias = bitfield.name.alias, .source = bitfield.name.primary });
                 }
                 for (const auto& bitfield : reg.linear.read_write_access.bitfields)
                 {
-                    code_emitter.emit(CodeEmitter::alias::Bitfield { .alias = bitfield.name.alias, .source = bitfield.name.primary });
+                    code_emitter.emit(CodeEmitter::aliases::Bitfield { .alias = bitfield.name.alias, .source = bitfield.name.primary });
                 }
             }
         }

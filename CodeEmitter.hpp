@@ -65,21 +65,21 @@ public:
         read = 0x1u,
         write = 0x2u
     };
-    struct type // non_constructible
+    struct types // non_constructible
     {
         struct Declaration
         {
             std::string_view name;
         };
     };
-    struct trait // non_constructible
+    struct traits // non_constructible
     {
         struct Declaration
         {
             Access access;
         };
     };
-    struct alias // non_constructible
+    struct aliases // non_constructible
     {
         struct Flag
         {
@@ -104,7 +104,7 @@ public:
             std::string_view source;
         };
     };
-    struct bitfield // non_constructible
+    struct bitfields // non_constructible
     {
         struct Declaration
         {
@@ -150,6 +150,12 @@ public:
             std::vector<Field> fields;
         };
     };
+    struct operators // non_constructible
+    {
+        struct Equal
+        {
+        };
+    };
 
     struct Peripheral
     {
@@ -176,13 +182,13 @@ public:
         return { this, register_a.name, register_a.width };
     }
 
-    void emit(const type::Declaration& declaration_a);
-    void emit(const trait::Declaration& declaration_a);
-    void emit(const alias::Flag& flag_a);
-    void emit(const alias::Enum& enum_a);
-    void emit(const alias::Bitfield& flag_a);
-    void emit(const alias::Instance& instance_a);
-    void emit(const bitfield::Declaration& declaration_a);
+    void emit(const types::Declaration& declaration_a);
+    void emit(const traits::Declaration& declaration_a);
+    void emit(const aliases::Flag& flag_a);
+    void emit(const aliases::Enum& enum_a);
+    void emit(const aliases::Bitfield& flag_a);
+    void emit(const aliases::Instance& instance_a);
+    void emit(const bitfields::Declaration& declaration_a);
     void emit(const flags::Declaration& declaration_a);
     void emit(const enums::Declaration& declaration_a);
 

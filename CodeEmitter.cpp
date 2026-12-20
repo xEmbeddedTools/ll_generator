@@ -129,7 +129,7 @@ RegisterContext::~RegisterContext()
     }
 }
 
-void CodeEmitter::emit(const type::Declaration& declaration_a)
+void CodeEmitter::emit(const types::Declaration& declaration_a)
 {
     assert(nullptr != this->p_file);
     assert(false == this->reg.name.empty() && 0u != this->reg.width);
@@ -155,7 +155,7 @@ void CodeEmitter::emit(const type::Declaration& declaration_a)
         std::println(this->p_file, "}};");
     }
 }
-void CodeEmitter::emit(const trait::Declaration& declaration_a)
+void CodeEmitter::emit(const traits::Declaration& declaration_a)
 {
     if (declaration_a.access == Access::read)
     {
@@ -174,7 +174,7 @@ void CodeEmitter::emit(const trait::Declaration& declaration_a)
         std::unreachable();
     }
 }
-void CodeEmitter::emit(const alias::Flag& flag_a)
+void CodeEmitter::emit(const aliases::Flag& flag_a)
 {
     assert(nullptr != this->p_file);
     assert(false == this->reg.name.empty() && 0u != this->reg.width);
@@ -183,13 +183,13 @@ void CodeEmitter::emit(const alias::Flag& flag_a)
     std::println(
         this->p_file, "constexpr auto {0} = {1}::{2}::{3}::{4};", flag_a.alias, this->full_namespace, this->peripheral.name, this->reg.name, flag_a.source);
 }
-void CodeEmitter::emit(const alias::Enum& enum_a)
+void CodeEmitter::emit(const aliases::Enum& enum_a)
 {
     assert(nullptr != this->p_file);
     assert(false == this->reg.name.empty() && 0u != this->reg.width);
     assert(false == this->peripheral.name.empty());
 
-    VariantWriter variant_writter{ this->p_file, enum_a.variants };
+    VariantWriter variant_writter { this->p_file, enum_a.variants };
     std::println(this->p_file,
                  "constexpr auto {0} = {1}::{2}::{3}::{4}::{5};",
                  enum_a.alias,
@@ -199,7 +199,7 @@ void CodeEmitter::emit(const alias::Enum& enum_a)
                  enum_a.owner,
                  enum_a.field);
 }
-void CodeEmitter::emit(const alias::Bitfield& bitfield_a)
+void CodeEmitter::emit(const aliases::Bitfield& bitfield_a)
 {
     assert(nullptr != this->p_file);
     assert(false == this->reg.name.empty() && 0u != this->reg.width);
@@ -208,7 +208,7 @@ void CodeEmitter::emit(const alias::Bitfield& bitfield_a)
     std::println(
         this->p_file, "using {0} = {1}::{2}::{3}::{4};", bitfield_a.alias, this->full_namespace, this->peripheral.name, this->reg.name, bitfield_a.source);
 }
-void CodeEmitter::emit(const alias::Instance& instance_a)
+void CodeEmitter::emit(const aliases::Instance& instance_a)
 {
     assert(nullptr != this->p_file);
     assert(false == this->peripheral.name.empty());
@@ -216,7 +216,7 @@ void CodeEmitter::emit(const alias::Instance& instance_a)
     std::println(this->p_file, "using {0} = {1}::{2}::{3};", instance_a.alias, this->full_namespace, this->peripheral.name, instance_a.source);
 }
 
-void CodeEmitter::emit(const bitfield::Declaration& declaration_a)
+void CodeEmitter::emit(const bitfields::Declaration& declaration_a)
 {
     assert(nullptr != this->p_file);
     assert(false == this->reg.name.empty() && 0u != this->reg.width);
@@ -265,7 +265,34 @@ void CodeEmitter::emit(const bitfield::Declaration& declaration_a)
     std::println(this->p_file, "}}");
 
     std::println(this->p_file, "private:");
+    if (this->reg.width > 4u)
+    {
+        std::println(this->p_file, "operator Data() const");
+        std::println(this->p_file, "{{");
+        const std::uint32_t idx = declaration_a.offset / 32u;
+        const std::uint32_t count = this->reg.width / 4u;
+
+        std::println(this->p_file, "return Data{{");
+
+        for (std::uint32_t i = 0; i < count; i++)
+        {
+            if (i != idx)
+            {
+                std::print(this->p_file, "0x0u");
+            }
+            else
+            {
+                std::print(this->p_file, "(this->value) << {0}", declaration_a.offset % 32u);
+            }
+
+            std::print(this->p_file, "{0}", i + 1u < count ? "," : "");
+        }
+        std::println(this->p_file, "}};");
+        std::println(this->p_file, "}}");
+    }
+
     std::println(this->p_file, "{0} value;", get_register_value_type(this->reg.width));
+
     std::println(this->p_file, "friend {0};", this->reg.name);
     std::println(this->p_file, "}};");
 }
@@ -303,7 +330,7 @@ void CodeEmitter::emit(const enums::Declaration& declaration_a)
     const std::string_view value_literal = this->reg.width <= 4u ? "u" : "ull";
     for (const auto& field : declaration_a.fields)
     {
-        VariantWriter variant_writer{ this->p_file, field.variants };
+        VariantWriter variant_writer { this->p_file, field.variants };
         std::println(p_file,
                      "{0} = {1}{2} << {3}{2}{4} // {5}",
                      field.name,
