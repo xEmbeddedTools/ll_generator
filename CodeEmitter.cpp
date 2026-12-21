@@ -137,21 +137,13 @@ void CodeEmitter::emit(const types::Declaration& declaration_a)
 
     if (this->reg.width <= 4u)
     {
-        std::println(this->p_file, "enum class {} : {};", declaration_a.name, get_field_value_type(this->reg.width));
+        std::println(this->p_file, "enum class {0} : {1};", declaration_a.name, get_field_value_type(this->reg.width));
     }
     else
     {
-        std::println(this->p_file, "struct {}", declaration_a.name);
+        std::println(this->p_file, "struct {0}", declaration_a.name);
         std::println(this->p_file, "{{");
-        // TODO: not safe!
-        std::size_t i = 0u;
-        std::uint32_t w = this->reg.width;
-        while (0u != w)
-        {
-            std::println(this->p_file, "std::uint32_t _{0};", i);
-            w -= 4u;
-            i++;
-        }
+        std::println(this->p_file, "std::uint32_t words[{0}];", this->reg.width / 4u);
         std::println(this->p_file, "}};");
     }
 }

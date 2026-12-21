@@ -991,10 +991,10 @@ int main(int argc, char* argv[])
                         std::println(p_file, "{{");
                         std::println(
                             p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
-                        std::println(p_file, "volatile auto* p_r = p_this->p_object->{0}.get_ptr();", to_lower(reg.name));
 
                         if (reg.width <= 4u)
                         {
+                            std::println(p_file, "volatile auto* p_r = p_this->p_object->{0}.get_ptr();", to_lower(reg.name));
                             std::println(
                                 p_file,
                                 "bit::flag::set(p_r, static_cast<{2}>(0x{0:X}u) << (p_this->index * {1}), static_cast<{2}>(enum_a) << (p_this->index * {1}u));",
@@ -1004,14 +1004,14 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
                             std::println(p_file, "const std::size_t shift = ((p_this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
-                            std::println(
-                                p_file,
-                                "bit::flag::set(&(p_arr[(p_this->index * {0}u) / {1}u]), 0x{2:X}u << shift, static_cast<std::uint32_t>(enum_a) << shift);",
-                                reg.looped.width,
-                                32u - (32u % reg.looped.width),
-                                get_bitmask(reg.looped.width));
+                            std::println(p_file,
+                                         "bit::flag::set(&(p_this->p_object->{3}.words[(p_this->index * {0}u) / {1}u]), 0x{2:X}u << shift, "
+                                         "static_cast<std::uint32_t>(enum_a) << shift);",
+                                         reg.looped.width,
+                                         32u - (32u % reg.looped.width),
+                                         get_bitmask(reg.looped.width),
+                                         to_lower(reg.name));
                         }
                         std::println(p_file, "return *this;");
                         std::println(p_file, "}}");
@@ -1024,9 +1024,9 @@ int main(int argc, char* argv[])
                         std::println(p_file, "{{");
                         std::println(
                             p_file, "Instance* p_this = reinterpret_cast<Instance*>(Instance::get_parent_address<&Instance::{0}>(this));", to_lower(reg.name));
-                        std::println(p_file, "volatile auto* p_r = p_this->p_object->{0}.get_ptr();", to_lower(reg.name));
                         if (reg.width <= 4u)
                         {
+                            std::println(p_file, "volatile auto* p_r = p_this->p_object->{0}.get_ptr();", to_lower(reg.name));
                             std::println(p_file,
                                          "return static_cast<{6}::{0}{5}{1}{4}>(((*p_r) >> (p_this->index * {2}u)) & 0x{3:X}u);",
                                          reg.name,
@@ -1039,10 +1039,9 @@ int main(int argc, char* argv[])
                         }
                         else
                         {
-                            std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
                             std::println(p_file, "const std::size_t shift = ((p_this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
                             std::println(p_file,
-                                         "return static_cast<{0}::{1}>(p_arr[(p_this->index * {2}u) / {3}u] >> (shift) & 0x{4:X}u);",
+                                         "return static_cast<{0}::{1}>(p_this->p_object->{0}.words[(p_this->index * {2}u) / {3}u] >> (shift) & 0x{4:X}u);",
                                          peripheral.name,
                                          reg.name,
                                          reg.looped.width,
@@ -1089,10 +1088,7 @@ int main(int argc, char* argv[])
                         std::println(p_file, "struct Data");
                         std::println(p_file, "{{");
                         {
-                            for (std::size_t w = 0u; w < reg.width; w += 4u)
-                            {
-                                std::println(p_file, "volatile std::uint32_t _{0};", w / 4u);
-                            }
+                            std::println(p_file, "volatile std::uint32_t words[{0}];", reg.width / 4u);
                         }
                         std::println(p_file, "}};");
                     }
@@ -1146,7 +1142,7 @@ int main(int argc, char* argv[])
                         {
                             for (std::size_t w = 0u; w < reg.width; w += 4u)
                             {
-                                std::println(p_file, "this->data._{0} = data_a._{0};", w / 4u);
+                                std::println(p_file, "this->data.words[{0}] = data_a.words[{0}];", w / 4u);
                             }
                         }
                         std::println(p_file, "return *this;");
@@ -1173,7 +1169,7 @@ int main(int argc, char* argv[])
                         else
                         {
                             // TODO: implement more flexible solution
-                            std::println(p_file, "return ReadAccessData{{._0 = this->data._0 & read_mask, ._1 = this->data._1 & read_mask}};");
+                            std::println(p_file, "return ReadAccessData{{this->data.words[0] & read_mask, this->data.words[1] & read_mask}};");
                         }
                         std::println(p_file, "}}");
                     }
@@ -1188,7 +1184,7 @@ int main(int argc, char* argv[])
                         else
                         {
                             // TODO: implement more flexible solution
-                            std::println(p_file, "return WriteAccessData{{._0 = this->data._0 & write_mask, ._1 = this->data._1 & write_mask}};");
+                            std::println(p_file, "return WriteAccessData{{this->data.words[0] & write_mask, this->data.words[1] & write_mask}};");
                         }
                         std::println(p_file, "}}");
                     }
@@ -1204,7 +1200,7 @@ int main(int argc, char* argv[])
                         else
                         {
                             // TODO: implement more flexible solution
-                            std::println(p_file, "return ReadWriteAccessData{{._0 = this->data._0 & read_write_mask, ._1 = this->data._1 & read_write_mask}};");
+                            std::println(p_file, "return ReadWriteAccessData{{this->data.words[0] & read_write_mask, this->data.words[1] & read_write_mask}};");
                         }
                         std::println(p_file, "}}");
                     }
@@ -1315,22 +1311,21 @@ int main(int argc, char* argv[])
                         {
                             std::println(p_file, "Indexed operator = ({0}Looped data_a)", to_string(reg.looped.access));
                             std::println(p_file, "{{");
-                            std::println(p_file, "volatile auto* p_r = p_parent->get_ptr();");
                             if (reg.width <= 4u)
                             {
                                 // TODO: implementation
+                                std::println(p_file, "volatile auto* p_r = p_parent->get_ptr();");
                                 std::println(p_file, "// NOT IMPLEMENTED IN GENERATOR {}, l: {}", generator_version, __LINE__);
                             }
                             else
                             {
-                                std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
                                 std::println(p_file, "const std::size_t shift = ((this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
-                                std::println(
-                                    p_file,
-                                    "bit::flag::set(&(p_arr[(this->index * {0}u) / {1}u]), 0x{2:X}u << shift, static_cast<std::uint32_t>(data_a) << shift);",
-                                    reg.looped.width,
-                                    32u - (32u % reg.looped.width),
-                                    get_bitmask(reg.looped.width));
+                                std::println(p_file,
+                                             "bit::flag::set(&(p_parent->get_ptr().words[(this->index * {0}u) / {1}u]), 0x{2:X}u << shift, "
+                                             "static_cast<std::uint32_t>(data_a) << shift);",
+                                             reg.looped.width,
+                                             32u - (32u % reg.looped.width),
+                                             get_bitmask(reg.looped.width));
                             }
                             std::println(p_file, "return *this;");
                             std::println(p_file, "}}");
@@ -1338,10 +1333,9 @@ int main(int argc, char* argv[])
                         std::println(p_file, "operator {0}Looped()", to_string(reg.looped.access));
                         std::println(p_file, "{{");
                         std::println(p_file, "volatile auto* p_r = p_parent->get_ptr();");
-                        std::println(p_file, "auto* p_arr = reinterpret_cast<volatile std::uint32_t*>(p_r);");
                         std::println(p_file, "const std::size_t shift = ((this->index) % {0}u) * {1}u;", 32u / reg.looped.width, reg.looped.width);
                         std::println(p_file,
-                                     "return static_cast<{0}Looped>((p_arr[(this->index * {1}u) / {2}u] >> shift) & 0x{3:X}u);",
+                                     "return static_cast<{0}Looped>((p_parent->get_ptr().words[(this->index * {1}u) / {2}u] >> shift) & 0x{3:X}u);",
                                      to_string(reg.looped.access),
                                      reg.looped.width,
                                      32u - (32u % reg.looped.width),
@@ -1466,30 +1460,24 @@ int main(int argc, char* argv[])
                                 std::println(p_file, "{{");
                                 std::uint32_t w = reg.width;
                                 std::size_t i = 0;
+
+                                std::println(p_file, "std::uint32_t words[{0}];", reg.width / 4u);
+
+                                std::println(p_file, "constexpr ReadAccessData() : words{{");
                                 while (0u != w)
                                 {
-                                    std::println(p_file, "std::uint32_t _{0};", i);
+                                    std::println(p_file, "0x0u{0}", (reg.width == w ? "," : ""));
                                     w -= 4u;
                                     i++;
                                 }
-
-                                w = reg.width;
-                                i = 0u;
-
-                                std::println(p_file, "ReadAccessData()");
-                                while (0u != w)
-                                {
-                                    std::println(p_file, "{1}_{0}(0x0u)", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
-                                    w -= 4u;
-                                    i++;
-                                }
+                                std::println(p_file, "}}");
                                 std::println(p_file, "{{");
                                 std::println(p_file, "}}");
 
                                 w = reg.width;
                                 i = 0u;
 
-                                std::println(p_file, "ReadAccessData(");
+                                std::println(p_file, "constexpr ReadAccessData(");
                                 while (0u != w)
                                 {
                                     std::println(p_file, "std::uint32_t _{0}_a{1}", i, w > 4u ? "," : "");
@@ -1499,32 +1487,39 @@ int main(int argc, char* argv[])
                                 std::println(p_file, ")");
                                 w = reg.width;
                                 i = 0u;
+                                std::print(p_file, ":words {{");
+
                                 while (0u != w)
                                 {
-                                    std::println(p_file, "{1}_{0}(_{0}_a)", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    std::println(p_file, "_{0}_a{1}", i, w > 4u ? "," : "");
                                     w -= 4u;
                                     i++;
                                 }
+                                std::println(p_file, "}}");
                                 std::println(p_file, "{{");
                                 std::println(p_file, "}}");
 
-                                std::println(p_file, "ReadAccessData(const Data& data_a)");
+                                std::println(p_file, "constexpr ReadAccessData(const Data& data_a)");
                                 w = reg.width;
                                 i = 0u;
+                                std::print(p_file, ":words {{");
                                 while (0u != w)
                                 {
-                                    std::println(p_file, "{1}_{0}(data_a._{0})", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    std::println(p_file, "data_a.words[{0}]{1}", i, w > 4u ? "," : "");
                                     w -= 4u;
                                     i++;
                                 }
+                                std::println(p_file, "}}");
+
                                 std::println(p_file, "{{");
                                 std::println(p_file, "}}");
 
                                 if (false == reg.linear.read_access.flags.empty() && 8u == reg.width)
                                 {
-                                    std::println(p_file, "ReadAccessData(ReadAccessFlag flag_a)");
-                                    std::println(p_file, ": _0(static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu))");
-                                    std::println(p_file, ", _1((static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu))");
+                                    std::println(p_file, "constexpr ReadAccessData(ReadAccessFlag flag_a)");
+                                    std::print(p_file,
+                                               ":words {{static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu), "
+                                               "static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu}}");
                                     std::println(p_file, "{{");
                                     std::println(p_file, "}}");
                                 }
@@ -1552,30 +1547,24 @@ int main(int argc, char* argv[])
                                 std::println(p_file, "{{");
                                 std::uint32_t w = reg.width;
                                 std::size_t i = 0;
+
+                                std::println(p_file, "std::uint32_t words[{0}];", reg.width / 4u);
+
+                                std::println(p_file, "constexpr ReadWriteAccessData() : words{{");
                                 while (0u != w)
                                 {
-                                    std::println(p_file, "std::uint32_t _{0};", i);
+                                    std::println(p_file, "0x0u{0}", (reg.width == w ? "," : ""));
                                     w -= 4u;
                                     i++;
                                 }
-
-                                w = reg.width;
-                                i = 0u;
-
-                                std::println(p_file, "ReadWriteAccessData()");
-                                while (0u != w)
-                                {
-                                    std::println(p_file, "{1}_{0}(0x0u)", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
-                                    w -= 4u;
-                                    i++;
-                                }
+                                std::println(p_file, "}}");
                                 std::println(p_file, "{{");
                                 std::println(p_file, "}}");
 
                                 w = reg.width;
                                 i = 0u;
 
-                                std::println(p_file, "ReadWriteAccessData(");
+                                std::println(p_file, "constexpr ReadWriteAccessData(");
                                 while (0u != w)
                                 {
                                     std::println(p_file, "std::uint32_t _{0}_a{1}", i, w > 4u ? "," : "");
@@ -1585,32 +1574,39 @@ int main(int argc, char* argv[])
                                 std::println(p_file, ")");
                                 w = reg.width;
                                 i = 0u;
+                                std::print(p_file, ":words {{");
+
                                 while (0u != w)
                                 {
-                                    std::println(p_file, "{1}_{0}(_{0}_a)", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    std::println(p_file, "_{0}_a{1}", i, w > 4u ? "," : "");
                                     w -= 4u;
                                     i++;
                                 }
+                                std::println(p_file, "}}");
                                 std::println(p_file, "{{");
                                 std::println(p_file, "}}");
 
-                                std::println(p_file, "ReadWriteAccessData(const Data& data_a)");
+                                std::println(p_file, "constexpr ReadWriteAccessData(const Data& data_a)");
                                 w = reg.width;
                                 i = 0u;
+                                std::print(p_file, ":words {{");
                                 while (0u != w)
                                 {
-                                    std::println(p_file, "{1}_{0}(data_a._{0})", i, w >= 4u ? (reg.width == w ? ":" : ",") : "");
+                                    std::println(p_file, "data_a.words[{0}]{1}", i, w > 4u ? "," : "");
                                     w -= 4u;
                                     i++;
                                 }
+                                std::println(p_file, "}}");
+
                                 std::println(p_file, "{{");
                                 std::println(p_file, "}}");
 
                                 if (false == reg.linear.read_write_access.flags.empty() && 8u == reg.width)
                                 {
-                                    std::println(p_file, "ReadWriteAccessData(ReadWriteAccessFlag flag_a)");
-                                    std::println(p_file, ": _0(static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu))");
-                                    std::println(p_file, ", _1((static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu))");
+                                    std::println(p_file, "constexpr ReadWriteAccessData(ReadWriteAccessFlag flag_a)");
+                                    std::print(p_file,
+                                               ":words {{static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu), "
+                                               "static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu}}");
                                     std::println(p_file, "{{");
                                     std::println(p_file, "}}");
                                 }
@@ -1700,8 +1696,9 @@ int main(int argc, char* argv[])
                             }
                             else
                             {
-                                std::println(p_file, "this->data._0 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu);");
-                                std::println(p_file, "this->data._1 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu;");
+                                std::println(p_file, "this->data.words[0] = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu);");
+                                std::println(p_file,
+                                             "this->data.words[1] = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu;");
                             }
                             std::println(p_file, "return *this;");
                             std::println(p_file, "}}");
@@ -1718,9 +1715,9 @@ int main(int argc, char* argv[])
                                 }
                                 else
                                 {
-                                    std::println(p_file, "this->data._0 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu);");
+                                    std::println(p_file, "this->data.words[0] = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) & 0xFFFFFFFFu);");
                                     std::println(p_file,
-                                                 "this->data._1 = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu;");
+                                                 "this->data.words[1] = static_cast<std::uint32_t>(static_cast<std::uint64_t>(flag_a) >> 32u) & 0xFFFFFFFFu;");
                                 }
                                 std::println(p_file, "return *this;");
                                 std::println(p_file, "}}");
@@ -1755,7 +1752,7 @@ int main(int argc, char* argv[])
                         {
                             for (std::size_t i = 0; i < reg.width / 4u; i++)
                             {
-                                std::println(p_file, "this->data._{0} = data_a._{0};", i);
+                                std::println(p_file, "this->data.words[{0}] = data_a.words[{0}];", i);
                             }
                         }
                         std::println(p_file, "return *this;");
@@ -1777,7 +1774,7 @@ int main(int argc, char* argv[])
                             std::size_t i = 0;
                             while (0u != w)
                             {
-                                std::println(p_file, "this->data._{0} & read_mask{1}", i, w > 4u ? "," : "");
+                                std::println(p_file, "this->data.words[{0}] & read_mask{1}", i, w > 4u ? "," : "");
                                 w -= 4u;
                                 i++;
                             }
@@ -1808,7 +1805,7 @@ int main(int argc, char* argv[])
                             std::size_t i = 0;
                             while (0u != w)
                             {
-                                std::println(p_file, "this->data._{0} & read_write_mask{1}", i, w > 4u ? "," : "");
+                                std::println(p_file, "this->data.words[{0}] & read_write_mask{1}", i, w > 4u ? "," : "");
                                 w -= 4u;
                                 i++;
                             }
@@ -2153,7 +2150,7 @@ int main(int argc, char* argv[])
                         else
                         {
                             std::println(p_file, "ReadAccessData r {{ left_a }};");
-                            std::println(p_file, "return ReadAccessData{{~r._0, ~r._1}};"); // TODO: implement more flexible solution
+                            std::println(p_file, "return ReadAccessData{{~r.words[0], ~r.words[1]}};"); // TODO: implement more flexible solution
                         }
                         std::println(p_file, "}}");
 
@@ -2181,7 +2178,7 @@ int main(int argc, char* argv[])
                             std::print(p_file, "return ReadAccessData {{");
                             for (std::size_t i = 0u; i < reg.width / 4u; i++)
                             {
-                                std::println(p_file, "l._{0} | r._{0} {1}", i, i + 1u < reg.width / 4u ? "," : "");
+                                std::println(p_file, "l.words[{0}] | r.words[{0}] {1}", i, i + 1u < reg.width / 4u ? "," : "");
                             }
                             std::println(p_file, "}};");
                         }
@@ -2211,7 +2208,7 @@ int main(int argc, char* argv[])
                             std::print(p_file, "return ReadAccessData {{");
                             for (std::size_t i = 0u; i < reg.width / 4u; i++)
                             {
-                                std::println(p_file, "l._{0} & r._{0} {1}", i, i + 1u < reg.width / 4u ? "," : "");
+                                std::println(p_file, "l.words[{0}] & r.words[{0}] {1}", i, i + 1u < reg.width / 4u ? "," : "");
                             }
                             std::println(p_file, "}};");
                         }
@@ -2243,7 +2240,7 @@ int main(int argc, char* argv[])
                             std::print(p_file, "return ");
                             for (std::size_t i = 0u; i < reg.width / 4u; i++)
                             {
-                                std::println(p_file, "l._{0} == r._{0} {1}", i, i + 1u < reg.width / 4u ? "&&" : ";");
+                                std::println(p_file, "l.words[{0}] == r.words[{0}] {1}", i, i + 1u < reg.width / 4u ? "&&" : ";");
                             }
                         }
                         std::println(p_file, "}}");
@@ -2265,7 +2262,7 @@ int main(int argc, char* argv[])
                         else
                         {
                             std::println(p_file, "WriteAccessData r {{ left_a }};");
-                            std::println(p_file, "return WriteAccessData{{~r._0, ~r._1}};"); // TODO: implement more flexible solution
+                            std::println(p_file, "return WriteAccessData{{~r.words[0], ~r.words[1]}};"); // TODO: implement more flexible solution
                         }
                         std::println(p_file, "}}");
 
@@ -2339,7 +2336,7 @@ int main(int argc, char* argv[])
                         else
                         {
                             std::println(p_file, "ReadWriteAccessData r {{ left_a }};");
-                            std::println(p_file, "return ReadWriteAccessData{{~r._0, ~r._1}};"); // TODO: implement more flexible solution
+                            std::println(p_file, "return ReadWriteAccessData{{~r.words[0], ~r.words[1]}};"); // TODO: implement more flexible solution
                         }
                         std::println(p_file, "}}");
 
@@ -2370,7 +2367,7 @@ int main(int argc, char* argv[])
 
                             for (std::size_t i = 0; i < reg.width / 4u; i++)
                             {
-                                std::print(p_file, "l._{0} | r._{0}{1}", i, i + 1u < reg.width / 4u ? "," : "");
+                                std::print(p_file, "l.words[{0}] | r.words[{0}]{1}", i, i + 1u < reg.width / 4u ? "," : "");
                             }
                             std::println(p_file, "}};");
                         }
@@ -2403,7 +2400,7 @@ int main(int argc, char* argv[])
 
                             for (std::size_t i = 0; i < reg.width / 4u; i++)
                             {
-                                std::print(p_file, "l._{0} & r._{0}{1}", i, i + 1u < reg.width / 4u ? "," : "");
+                                std::print(p_file, "l.words[{0}] & r.words[{0}]{1}", i, i + 1u < reg.width / 4u ? "," : "");
                             }
                             std::println(p_file, "}};");
                         }
@@ -2437,7 +2434,7 @@ int main(int argc, char* argv[])
                             std::print(p_file, "return ");
                             for (std::size_t i = 0u; i < reg.width / 4u; i++)
                             {
-                                std::println(p_file, "l._{0} == r._{0} {1}", i, i + 1u < reg.width / 4u ? "&&" : ";");
+                                std::println(p_file, "l.words[{0}] == r.words[{0}] {1}", i, i + 1u < reg.width / 4u ? "&&" : ";");
                             }
                         }
                         std::println(p_file, "}}");
@@ -2607,9 +2604,8 @@ int main(int argc, char* argv[])
                             }
                             std::print(p_file, "\n");
                             std::println(p_file, "}};");
-                            std::println(p_file, " auto* p_arr = reinterpret_cast<std::uint32_t*>(&ret);");
                             std::println(p_file,
-                                         "p_arr[(static_cast<std::underlying_type_t<decltype(right_a)>>(right_a) * {0}u) / {1}u] = "
+                                         "ret.words[(static_cast<std::underlying_type_t<decltype(right_a)>>(right_a) * {0}u) / {1}u] = "
                                          "static_cast<std::uint32_t>(left_a) << (static_cast<std::uint32_t>(right_a) % ({2}u)) * {0}u;",
                                          reg.looped.width,
                                          32u - (32u % reg.looped.width),
@@ -2652,7 +2648,7 @@ int main(int argc, char* argv[])
                                 else
                                 {
                                     std::println(p_file, "ReadAccessData r{{left_a}};");
-                                    std::println(p_file, "return ReadAccessData{{~r._0, ~r._1}};");
+                                    std::println(p_file, "return ReadAccessData{{~r.words[0], ~r.words[1]}};");
                                 }
                                 std::println(p_file, "}}");
 
@@ -2751,7 +2747,7 @@ int main(int argc, char* argv[])
                                 else
                                 {
                                     std::println(p_file, "WriteAccessData r{{left_a}};");
-                                    std::println(p_file, "return WriteAccessData{{~r._0, ~r._1}};");
+                                    std::println(p_file, "return WriteAccessData{{~r.words[0], ~r.words[1]}};");
                                 }
                                 std::println(p_file, "}}");
 
@@ -2826,7 +2822,7 @@ int main(int argc, char* argv[])
                                 else
                                 {
                                     std::println(p_file, "ReadWriteAccessData r{{left_a}};");
-                                    std::println(p_file, "return ReadWriteAccessData{{~r._0, ~r._1}};");
+                                    std::println(p_file, "return ReadWriteAccessData{{~r.words[0], ~r.words[1]}};");
                                 }
                                 std::println(p_file, "}}");
 
@@ -2873,12 +2869,11 @@ int main(int argc, char* argv[])
                                     std::println(p_file, "{{");
                                     for (std::size_t w = 0u; w < reg.width; w += 4u)
                                     {
-                                        std::println(p_file, "._{0} = 0x0u{1}", w / 4u, w + 4u < reg.width ? "," : "");
+                                        std::println(p_file, "0x0u{1}", w / 4u, w + 4u < reg.width ? "," : "");
                                     }
                                     std::println(p_file, "}};");
-                                    std::println(p_file, " auto* p_arr = reinterpret_cast<std::uint32_t*>(&ret);");
                                     std::println(p_file,
-                                                 "p_arr[(static_cast<std::underlying_type_t<decltype(right_a)>>(right_a) * {0}u) / {1}u] = "
+                                                 "ret.words[(static_cast<std::underlying_type_t<decltype(right_a)>>(right_a) * {0}u) / {1}u] = "
                                                  "static_cast<std::uint32_t>(left_a) << (static_cast<std::uint32_t>(right_a) % ({2}u)) * {0}u;",
                                                  reg.looped.width,
                                                  32u - (32u % reg.looped.width),
@@ -2927,7 +2922,7 @@ int main(int argc, char* argv[])
 
                                     for (std::size_t w = 0u; w < reg.width; w += 4u)
                                     {
-                                        std::println(p_file, "ret._{0} = left_a._{0} & right_a._{0};", w / 4u);
+                                        std::println(p_file, "ret.words[{0}] = left_a.words[{0}] & right_a.words[{0}];", w / 4u);
                                     }
 
                                     std::println(p_file, "return ret;");
@@ -2974,7 +2969,7 @@ int main(int argc, char* argv[])
 
                                 for (std::size_t w = 0u; w < reg.width; w += 4u)
                                 {
-                                    std::println(p_file, "ret._{0} = left_a._{0} | right_a._{0};", w / 4u);
+                                    std::println(p_file, "ret.words[{0}] = left_a.words[{0}] | right_a.words[{0}];", w / 4u);
                                 }
 
                                 std::println(p_file, "return ret;");
