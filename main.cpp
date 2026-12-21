@@ -768,11 +768,14 @@ int main(int argc, char* argv[])
             std::println(p_file, "struct {0} : private non_constructible", peripheral.name);
             std::println(p_file, "{{");
 
-            for (const auto& instance : peripheral.instances)
+            if (false == peripheral.is_indexed()) // non indexed peripheral
             {
-                VariantWriter vw2(p_file, instance.variants);
+                for (const auto& instance : peripheral.instances)
                 {
-                    std::println(p_file, "enum class {0} : std::uint32_t;", instance.name.primary);
+                    VariantWriter vw2(p_file, instance.variants);
+                    {
+                        std::println(p_file, "enum class {0} : std::uint32_t;", instance.name.primary);
+                    }
                 }
             }
 
